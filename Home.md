@@ -26,7 +26,7 @@ Welcome to the WashData documentation. WashData is a Home Assistant custom integ
 | Page | Description |
 |------|-------------|
 | [[Implementation-Details]] | Deep dive into the NumPy matching pipeline, state machine logic, phase system, and learning algorithms |
-| [[WebSocket-API]] | Full WebSocket API reference for all panel commands |
+| [WebSocket API](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/WS_API.md) | Full WebSocket API reference for all panel commands |
 | [[ML-Subsystem]] | The experimental on-device ML subsystem: feature flags, modules, training, and inference |
 
 ---
@@ -40,18 +40,12 @@ Welcome to the WashData documentation. WashData is a Home Assistant custom integ
 
 ---
 
-## Project
-
-| Page | Description |
-|------|-------------|
-| [[Changelog]] | Full version history and release notes |
-| [[Roadmap]] | Feature roadmap organized by group, with implementation status |
-
----
-
 ## Repository Links
 
 - [README](https://github.com/3dg1luk43/ha_washdata#readme) — Installation, getting started, and quick reference
+- [CHANGELOG](https://github.com/3dg1luk43/ha_washdata/blob/main/CHANGELOG.md) — Version history and release notes
+- [ROADMAP](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/plans/ROADMAP.md) — Feature roadmap
+- [WebSocket API](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/WS_API.md) — Full WS API reference
 - [CONTRIBUTING](https://github.com/3dg1luk43/ha_washdata/blob/main/CONTRIBUTING.md) — How to contribute
 - [SECURITY](https://github.com/3dg1luk43/ha_washdata/blob/main/SECURITY.md) — Reporting security vulnerabilities
 - [CODE OF CONDUCT](https://github.com/3dg1luk43/ha_washdata/blob/main/CODE_OF_CONDUCT.md)

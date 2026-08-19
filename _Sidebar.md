@@ -11,7 +11,7 @@
 
 **Reference**
 - [[Implementation-Details]]
-- [[WebSocket-API]]
+- [WebSocket API](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/WS_API.md)
 - [[ML-Subsystem]]
 
 ---
@@ -22,14 +22,10 @@
 
 ---
 
-**Project**
-- [[Changelog]]
-- [[Roadmap]]
-
----
-
 **Repository**
 - [README](https://github.com/3dg1luk43/ha_washdata#readme)
+- [Changelog](https://github.com/3dg1luk43/ha_washdata/blob/main/CHANGELOG.md)
+- [Roadmap](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/plans/ROADMAP.md)
 - [CONTRIBUTING](https://github.com/3dg1luk43/ha_washdata/blob/main/CONTRIBUTING.md)
 - [SECURITY](https://github.com/3dg1luk43/ha_washdata/blob/main/SECURITY.md)
 - [Releases](https://github.com/3dg1luk43/ha_washdata/releases)

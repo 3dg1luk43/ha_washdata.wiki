@@ -44,11 +44,26 @@ Online features in WashData are **disabled by default**. Nothing is sent to or f
 4. Toggle **Enable online features** on. Online features are integration-wide - one switch covers all of your WashData devices - and enabling them requires a Home Assistant administrator.
 5. Declare which appliance you own with the **Brand** and **Model** fields in each device's **Settings** tab (Basic section). This is per-device, so a household with several different machines links each one to the right store entry.
 
-The brand and model declaration is what links your WashData device to the correct store entry. Without it, the integration does not know which shared programs are relevant to you.
+The brand and model declaration is what links your WashData device to the correct store entry. Without it, the integration does not know which shared programs are relevant to you, and the Store tab has nothing to scope its catalog view to.
+
+**Do these in order.** Each step depends on the one before it:
+
+1. **Enable online features** (once per Home Assistant install, gear > Online & Community).
+2. **Declare the appliance** for each device: Settings > Basic > Device info, **Brand** then **Model**.
+   Both fields search the community catalog as you type, so this step *is* how you find your
+   appliance in the store. Pick the brand first; the model list is filtered to that brand.
+3. **Then** use the Store tab, which is now scoped to your appliance, or **Share this device**
+   once you have reference cycles to contribute.
+
+If your brand or model is not listed, use the **+** button beside the field to add it on the
+store website. Because that entry is created on the website rather than by the integration,
+your panel may not see it for up to an hour (the catalog is cached to stay within the shared
+store's daily read budget). Use **Refresh catalog** in the gear's *Online & Community*
+section to pick it up straight away.
 
 Once online features are enabled and your appliance model is declared, two new actions become available in the panel:
 
-- **Browse community setups** -- shown on the **Setup Card** for a new device (no profiles yet) and accessible from the Store tab. Opens the store filtered to your declared model.
+- **Browse community setups** -- shown on the **Setup Card** for a new device (no profiles yet) and accessible from the Store tab. Opens the store scoped to your declared **brand** and this device's appliance type, with your own model listed first.
 - **Share this device** -- available once you have programs with reference cycles to contribute.
 
 You can disable online features at any time from the same gear menu. Disabling removes the store UI but does not delete any locally adopted cycles -- those remain part of your profile library.
@@ -62,12 +77,13 @@ If another user has shared a setup for your appliance model, adopting it takes l
 **Steps to adopt:**
 
 1. Click **Browse community setups** (shown on the **Setup Card** on a new device, or from the Store tab).
-2. The store panel opens, already filtered to programs contributed for your declared model.
-3. Browse the available programs. Each shows program name, contributor, how many reference cycles are included, and a waveform preview.
-4. Click **Download this setup** on a program or the full device setup you want.
-5. A preview lists what will be imported: program names and the number of reference cycles for each.
-6. An optional checkbox lets you also **adopt the contributor's detection and matching settings** -- the threshold and timing values they tuned for their machine. If your machine is the same model, this can save significant manual tuning. If you are unsure, leave it unchecked -- you can apply or review settings from the Settings tab later.
-7. Confirm the import. Programs and cycles are added to your WashData device immediately.
+2. The store panel opens scoped to your declared brand and this device's appliance type. Your own model is listed first and tagged **Yours**; entries that already carry shared programs show a program count.
+3. **If your exact model has nothing shared, look at the other models from the same brand.** This is the normal case rather than the exception -- most catalog entries are appliances someone declared but never contributed to. A closely-related model (often the same machine with a different regional suffix, e.g. `WAN282H2` and `WAN282H3`) is usually a good starting point, and you can retune thresholds afterwards.
+4. Open a model to see its programs. Each shows program name, contributor, how many reference cycles are included, and a waveform preview.
+5. Click **Download this setup** on a program or the full device setup you want.
+6. A preview lists what will be imported: program names and the number of reference cycles for each.
+7. An optional checkbox lets you also **adopt the contributor's detection and matching settings** -- the threshold and timing values they tuned for their machine. If your machine is the same model, this can save significant manual tuning. If you are unsure, leave it unchecked -- you can apply or review settings from the Settings tab later.
+8. Confirm the import. Programs and cycles are added to your WashData device immediately.
 
 After adopting, WashData has real reference cycles for each imported program. The next time your appliance runs one of those programs, the matcher compares the live power trace against those cycles and identifies the program automatically.
 

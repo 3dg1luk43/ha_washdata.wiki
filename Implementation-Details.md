@@ -9,6 +9,7 @@ This document covers the complete implementation of all major features:
 2. Smart progress management (100% on complete, 0% after unload)
 3. Self-learning feedback system
 4. Export/Import with full settings transfer
+4b. Import power history (#344)
 5. Auto-maintenance watchdog with switch control
 6. Robust Cycle State Machine (vNext)
 7. Reliability Features
@@ -1169,6 +1170,84 @@ data:
   device_id: "washer_device_id"
   path: "/config/ha_washdata_export.json"
 ```
+
+### 4b. Import Power History (issue #344)
+
+**Problem:** Most people run a smart plug for months before they find WashData, then still
+start from zero: every program has to be recorded by hand, one wash at a time.
+
+**Where:** Panel → **Advanced** → **Diagnostics** → **Import power history**.
+
+Two ways in, one pipeline:
+
+- **Upload a CSV** downloaded from Home Assistant's History panel
+  (`entity_id,state,last_changed`). Also accepts `;` delimiters, a BOM, and the common
+  header aliases; rows for other entities are ignored, and `unavailable`/`unknown` rows are
+  kept as explicit stream breaks.
+- **Read it from Home Assistant** (up to 14 days) directly from the recorder, no file
+  needed. Home Assistant keeps detailed history for **10 days by default** and only hourly
+  averages after that, which are far too coarse to detect a cycle from — a CSV can reach
+  further back only if `recorder.purge_keep_days` was raised.
+
+**Why detection cannot simply be replayed over the raw stream.** Home Assistant history is
+*change-based*: while an appliance sits at a steady 0 W the sensor emits **no rows at all**.
+Fed straight to the detector, it never receives the readings that expire a cycle, and the
+outage handling force-stops instead. Measured on a real export (six months of hourly
+averages behind ten days of 5-second data): **18 cycles, every one force-stopped**, one of
+them 61 980 minutes long, with two real washes merged into a single blob.
+
+So the stream is pre-segmented first:
+
+1. **Cut into activity blocks** wherever the appliance was demonstrably off — either
+   accumulated quiet time, or time since the last sample that reached the start threshold.
+   The second rule matters for an appliance whose standby draw sits *above* the stop
+   threshold, which would otherwise never look quiet.
+2. **Gate each block** on sample count, cadence and span, each rejection carrying a reason
+   the review screen shows. Gates are relative to the hardware: a plug reporting once a
+   minute is not "too sparse", and a pump cycle under thirty seconds is not "too short".
+3. **Re-insert the quiet** a live sensor would have reported inside a gap, without which
+   two cycles ten minutes apart merge into one.
+4. **Replay each block through its own fresh detector** as a cancellable background task.
+
+The same export then yields exactly the four real washes (74.4 / 48.3 / 95.5 / 45.8 min).
+
+**Review before anything is stored.** One row per candidate — date, duration, energy, peak
+power, shape preview — with a tick box each, plus an account of what was skipped and why,
+and which detection settings the scan used. Cycles the detector could not end cleanly are
+shown unticked with the reason rather than hidden. Re-importing an overlapping export is
+safe: already-imported cycles are recognised and skipped.
+
+**Where imported cycles live.** In their own category, deliberately neither of the other
+two:
+
+- they never affect lifetime energy, cycle count, the review queue or on-device learning,
+  and can never be shared to the community store;
+- they are *not* marked as verified reference recordings either — nothing has checked them;
+- what they do is shape **program matching** once you name them.
+
+To name one: open it from the Cycles list (tagged as imported history) and press **Label** —
+pick an existing program, or create a new one from that cycle, which builds the program's
+envelope immediately.
+
+**Limits worth knowing:** segmentation uses the device's *current* detection settings, so
+tune those first if the candidates look wrong; imported cycles cannot be trimmed or split
+(delete and re-scan instead); and there is a per-device cap on how many are kept.
+
+**Naming them in bulk.** The **Auto-label cycles** button in the Cycles tab covers imported
+cycles as well as real ones, at the same confidence setting: a program is only assigned when
+the match is confident and unambiguous. On a machine with no programs yet there is nothing to
+match against, so the order that works is *name one or two by hand, then auto-label the rest*
+- each name you confirm strengthens the curve the next batch is matched against. Labels
+applied by the matcher on imported cycles are recorded as guesses rather than confirmations,
+because a named imported cycle immediately starts shaping what later cycles match against.
+
+**Choosing what shapes a program.** Settings - Matching - **Profile Evidence** lists the
+three kinds of stored cycle (ran by this machine / downloaded from the community store /
+found in imported power history) and lets you untick any of them. An unticked kind stops
+shaping your programs but is not deleted: those cycles stay in the Cycles list, can still be
+labelled or removed, and statistics are unaffected either way (they only ever count cycles
+this machine actually ran). Changing it rebuilds every program straight away. Unticking
+everything is ignored, since a program with no cycles behind it could never match.
 
 ### 5. Auto-Maintenance Watchdog
 

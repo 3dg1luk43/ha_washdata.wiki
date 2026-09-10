@@ -6,6 +6,7 @@
 - [[Notifications-and-Events]]
 - [[Settings-Visual-Guide]]
 - [[Community-Store]]
+- [[Community-Projects]]
 
 ---
 

@@ -17,7 +17,9 @@ Welcome to the WashData documentation. WashData is a Home Assistant custom integ
 |------|-------------|
 | [[Notifications-and-Events]] | Every notification option, automation templates, event payload reference, and entity attributes |
 | [[Settings-Visual-Guide]] | Visual graphs explaining what each detection/matching setting actually does |
+| [[Panel-Walkthrough]] | Screenshot tour of every panel tab |
 | [[Community-Store]] | Browse, adopt, and share appliance setups with other WashData users |
+| [[Export-and-Import]] | Backing up a device, transferring one, or moving a single program |
 | [[Community-Projects]] | Community-built projects that work alongside WashData, or offer a different take on what it does |
 
 ---

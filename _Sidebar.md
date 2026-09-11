@@ -5,7 +5,9 @@
 **User Docs**
 - [[Notifications-and-Events]]
 - [[Settings-Visual-Guide]]
+- [[Panel-Walkthrough]]
 - [[Community-Store]]
+- [[Export-and-Import]]
 - [[Community-Projects]]
 
 ---

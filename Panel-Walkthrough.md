@@ -26,7 +26,7 @@ The Overview tab shows the current state (Off / Running / Detecting), a live pow
 
 **Cycle history list**
 
-Every completed cycle is listed with profile, status, date, duration, energy, cost, match confidence, and cycle-health score. Sortable columns; filter by profile name or status (completed / interrupted / unknown / needs review).
+Every completed cycle is listed with profile, status, date, duration, energy, cost, match confidence, and cycle-health score. Sortable columns; filter by profile name or status (completed / interrupted / unknown / needs review). A cost charged against a moving tariff is underlined; hover it to see the effective price per kWh the cycle worked out to.
 
 ![Cycles tab - history list](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycles_list.png)
 
@@ -102,7 +102,7 @@ Device name, device type (sets detection defaults), power sensor entity, minimum
 
 **Notifications section - push alerts and automations**
 
-Configure push targets for cycle-start, finish, and live-progress events using a filterable entity picker (type to narrow the list). The **Automations** section links to the HA automations that already reference this device and lets you create new ones from a blank or prefilled template. Pre-end alert timing, live-update interval, and overrun threshold live here too.
+Configure push targets for cycle-start, finish, and live-progress events using a filterable entity picker (type to narrow the list). The **Automations** section links to the HA automations that already reference this device and lets you create new ones from a blank or prefilled template. Pre-end alert timing, live-update interval, and overrun threshold live here too. The **Energy** group is here as well: the optional energy-meter entity, your electricity price (a live price entity or a fixed figure), **Time-Weighted Cost**, and the peak-rate tip.
 
 ![Settings - Notifications section with pill pickers and automation links](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/settings_notifications.png)
 

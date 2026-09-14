@@ -103,6 +103,7 @@ The variables you can template against come from `trigger.event.data`:
 | `{{ trigger.event.data.start_time }}` / `.end_time` | ISO timestamps (ended event) |
 | `{{ trigger.event.data.cycle_data.energy_wh }}` | Energy used, watt-hours (ended event) |
 | `{{ trigger.event.data.cycle_data.cost }}` | Energy cost, your HA currency (ended event, if a price is set) |
+| `{{ trigger.event.data.cycle_data.energy_price_mode }}` | `dynamic` (charged at the price in force through the cycle) or `fixed` (one price frozen at the end) |
 | `{{ trigger.event.data.cycle_data.max_power }}` / `.status` | Peak watts / `completed`\|`interrupted`\|`force_stopped` |
 
 > **These `{{ trigger.event.data.* }}` templates are for automations.** The short
@@ -160,7 +161,8 @@ Cycle start  ->  Live progress (recurring, replaces start)
 | Notification Title | `notify_title` | Title template. |
 | Notification Icon | `notify_icon` | Icon (e.g. `mdi:washing-machine`). Empty = none. |
 | Start / Finish / Live Update / Reminder Message | `notify_*_message` | Message templates (see placeholders). |
-| Energy Price - Entity / Static | `energy_price_*` | Enables the `{cost}` placeholder in the finish message. |
+| Energy Price - Entity / Static | `energy_price_entity` / `energy_price_static` | Enables the `{cost}` placeholder in the finish message. |
+| Time-Weighted Cost | `energy_price_dynamic` | On by default. With a price **entity**, charges each cycle at the price in force at every moment it ran instead of the single price current when it finished. No effect on a static price. See [Time-weighted cost](#time-weighted-cost). |
 | Quiet Hours Start / End (hour) | `notify_quiet_start_hour` / `notify_quiet_end_hour` | Do-not-disturb window (0-23; unset or equal = off). Finish-type notifications are held and delivered when it ends. See [Quiet hours](#quiet-hours). |
 | Peak-Rate Threshold / Message | `peak_rate_threshold` / `peak_rate_message` | Append an advisory tip to the start notification when the current price is at or above the threshold. See [Peak-rate tip on start](#peak-rate-tip-on-start). |
 | Cycle Milestones / Message | `notify_milestones` / `notify_milestone_message` | Celebrate lifetime cycle-count milestones. See [Cycle milestones](#cycle-milestones). |
@@ -182,7 +184,7 @@ lifecycle tag) so it stays audible even if your status channel is silenced.
 | `{program}` | start, live, reminder |
 | `{minutes}` | live, reminder |
 | `{duration}` | finish, laundry nag |
-| `{energy_kwh}`, `{cost}` | finish (cost needs an energy price configured) |
+| `{energy_kwh}`, `{cost}` | finish (cost needs an energy price configured; time-weighted when the tariff moved during the cycle) |
 | `{time_finished}` | finish (the clock time, `HH:MM`, the cycle ended) |
 | `{vs_typical}` | finish (e.g. `12% longer than usual` vs the profile median; empty when unknown) |
 | `{cycle_count}` | finish (the appliance's lifetime completed-cycle count) |
@@ -264,6 +266,28 @@ tip appended to the start notification, from `peak_rate_message` (default *"Runn
 rate ({price}/kWh)."*). It is purely informational - WashData never schedules, delays, or
 controls the appliance. Placeholders: `{device}`, `{price}`.
 
+### Time-weighted cost
+
+A dynamic tariff moves while the appliance runs, so the price current when a cycle ends is
+not the price its energy was bought at. With **Time-Weighted Cost** on (Settings ->
+Notifications -> Energy, on by default), WashData records the price while the cycle runs and
+charges each stretch of the power curve at the price in force then. `{cost}` and
+`cycle_data.cost` then carry that figure, and `cycle_data.energy_price` carries the
+**effective** price it works out to (cost divided by kWh) rather than any single tariff
+reading. `cycle_data.energy_price_mode` tells the two apart: `dynamic` or `fixed`.
+
+It needs no setup beyond a price **entity**: the price is tracked live during the cycle, and
+if Home Assistant was restarted mid-cycle the gap is recovered from the recorder. A static
+price has no time dimension, so the setting is ignored there.
+
+Cycles recorded before you enabled it keep the cost they were given. **Diagnostics ->
+Process History** recalculates them from the recorder's price history, as far back as your
+recorder retention goes; a cycle whose price history is gone keeps its existing figure.
+
+The running cost estimate on the progress sensor follows the same rule: energy already used
+is charged at the prices it was actually bought at, and only the energy still to come is
+charged at today's price. WashData does not forecast the tariff.
+
 ---
 
 ## Events reference
@@ -312,7 +336,10 @@ data:
     max_power: 2063                         # watts (peak observed in the cycle)
     energy_wh: 1564.04                      # integrated energy over the cycle
     cost: 0.42                              # energy cost frozen at completion (your HA currency); absent if no price is configured
-    energy_price: 0.27                      # price per kWh used to compute `cost` (absent if no price is configured)
+    energy_price: 0.27                      # price per kWh behind `cost`. With Time-Weighted Cost this is the *effective*
+                                            #   price the cycle paid (cost / kWh), not a tariff you can look up
+    energy_price_mode: dynamic              # dynamic = charged at the price in force through the cycle;
+                                            #   fixed = one price frozen at the end. Absent if no price is configured
     status: completed                       # completed | interrupted | force_stopped
     termination_reason: timeout             # timeout | smart | force_stopped | user | terminal_drop
     profile_name: null                      # null when no profile was matched

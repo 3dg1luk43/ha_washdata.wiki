@@ -123,17 +123,22 @@ The variables you can template against come from `trigger.event.data`:
 
 ## The notification lifecycle
 
-When you configure push targets, the start / live / reminder / finished notifications
-form a **single thread**: they share one per-device `tag`, so each new one **replaces**
-the previous on your phone instead of stacking up.
+When you configure push targets, the start / reminder / finished notifications form a
+**single thread**: they share one per-device `tag`, so each new one **replaces** the
+previous on your phone instead of stacking up.
+
+Live progress updates carry their own tag, because on iOS a Live Activity is a separate
+surface from the notification and can only be ended by clearing *its* tag. WashData
+handles the handover for you, so you still see one card at a time:
 
 ```
-Cycle start  ->  Live progress (recurring, replaces start)
-             ->  Reminder (once, X min before end, replaces live, makes a sound)
-             ->  Finished (replaces live in place)
+Cycle start  ->  Live progress starts (the start card is cleared)
+             ->  Reminder (once, X min before end, makes a sound)
+             ->  Finished  ->  the Live Activity is ended
 ```
 
-- The **finished** notification replaces the live progress card in place.
+- The **finished** notification is delivered first, and only then is the Live Activity
+  ended - so the lock screen is never briefly empty.
 - The **laundry-waiting nag** ("still inside") is a *separate* card with its own tag,
   because it can fire up to an hour after the finished alert.
 - With **no** push target configured, the whole thread collapses into a single
@@ -228,8 +233,10 @@ needs so a companion-app widget can track the cycle on the lock screen:
 - `subtitle` - the matched program name.
 - `content_state` - a dict `{state, progress_pct, eta_timestamp, program, device}` for the
   Live Activity to render.
-- `activity` - `start` / `end` lifecycle markers so the Activity begins with the cycle and
-  is dismissed when it finishes.
+- `activity` - `start` / `end` markers. Retained for compatibility, but note these are
+  **not** what ends the Activity: there is no `activity` key in the companion app's
+  notification API. WashData ends the Activity the documented way, by sending
+  `clear_notification` with the live tag once the cycle has finished.
 
 These keys are only attached to `mobile_app_*` targets; Android and other notify platforms
 are unaffected (they never receive them, so strict-schema platforms are not broken).

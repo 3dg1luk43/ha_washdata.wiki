@@ -707,8 +707,8 @@ How raw power sensor data is processed into cycle states.
      ENDING --> FORCE_STOPPED: Watchdog / no-update timeout
      FINISHED --> ANTI_WRINKLE: Dryer tumble pulses (opt-in)
      ANTI_WRINKLE --> OFF: True-off after idle
-     FINISHED --> CLEAN: Door sensor configured, laundry not yet removed
-     CLEAN --> OFF: Door opened (unloaded); or power-off (opt-in, #284)
+     FINISHED --> CLEAN: Door sensor closed, or unload confirmation configured (#451); laundry not yet removed
+     CLEAN --> OFF: Door opened, confirmation entity activated, Mark Unloaded button / mark_unloaded service (#451); or power-off (opt-in, #284)
      FINISHED --> OFF: Progress-reset delay (default); or power < power_off_threshold for power_off_delay (opt-in, #284)
      INTERRUPTED --> OFF: Progress-reset delay; or power-off (#284)
      FORCE_STOPPED --> OFF: Progress-reset delay; or power-off (#284)

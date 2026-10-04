@@ -99,6 +99,8 @@ The variables you can template against come from `trigger.event.data`:
 | --- | --- |
 | `{{ trigger.event.data.device_name }}` | The device title you configured |
 | `{{ trigger.event.data.program }}` | Matched profile name (`"unknown"` if none matched) |
+| `{{ trigger.event.data.label_applied }}` | `true` when the cycle was stored under `program` (a confident match, or a program you picked); `false` when `program` is only the best guess, shown for display (ended event) |
+| `{{ trigger.event.data.match_margin }}` | How far the winning program scored ahead of the runner-up, 0-1 (`1.0` when it was the only candidate, `null` when nothing matched). Below about `0.08` the cycle is not labelled (ended event) |
 | `{{ trigger.event.data.duration }}` | Cycle length **in seconds** (divide by 60 for minutes) |
 | `{{ trigger.event.data.start_time }}` / `.end_time` | ISO timestamps (ended event) |
 | `{{ trigger.event.data.cycle_data.energy_wh }}` | Energy used, watt-hours (ended event) |
@@ -193,6 +195,7 @@ lifecycle tag) so it stays audible even if your status channel is silenced.
 | `{time_finished}` | finish (the clock time, `HH:MM`, the cycle ended) |
 | `{vs_typical}` | finish (e.g. `12% longer than usual` vs the profile median; empty when unknown) |
 | `{cycle_count}` | finish (the appliance's lifetime completed-cycle count) |
+| `{status}` | finish (`completed` or `force_stopped`; an `interrupted` cycle, such as a false start or a cancelled program, sends no finish message and does not enter the Clean state) |
 | `{price}` | the peak-rate start tip (see [Peak-rate tip on start](#peak-rate-tip-on-start)) |
 
 ### A note on language
@@ -332,6 +335,8 @@ data:
   entry_id: 01KR1WGJYHJBTT5MEGS0VRXC4D
   device_name: WashingMachine
   program: "40C / 1200rpm / cotton"         # resolved profile name, or "unknown" if no match
+  label_applied: true                       # false: `program` is only the best guess, the cycle stays unlabelled
+  match_margin: 0.143                       # winner minus runner-up score; 1.0 = only candidate, null = no match
   duration: 13784.144562                    # seconds (float)
   start_time: "2026-05-09T07:43:08.626640+02:00"
   end_time:   "2026-05-09T11:32:52.771202+02:00"

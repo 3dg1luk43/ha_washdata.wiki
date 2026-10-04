@@ -1,6 +1,6 @@
 # WashData Testing Guide
 
-**Updated:** July 2026
+**Updated:** October 2026
 
 > The primary automated suite is the pytest **fast / slow / benchmark** split below
 > (`./run_tests.sh`), which also runs a headless **panel render smoke test**
@@ -35,20 +35,23 @@ Note: Despite the name, WashData also works well for other appliances (e.g., dry
 # Install Home Assistant (if not already)
 # ha_washdata integration installed in Home Assistant
 # MQTT broker configured
-# Optional: paho-mqtt for mock socket
-pip install paho-mqtt
+# Optional: paho-mqtt + nicegui for the mock socket (not in requirements-dev.txt)
+pip install paho-mqtt nicegui
 ```
 
 ### Running Tests
 
 ```bash
-# Fast suite (default) – ~30s, skips real-data replays and benchmarks
+# Fast suite (default), skips slow tests (real-data replays)
 ./run_tests.sh
 
-# Playwright E2E browser tests (panel UI; ~30s, 332 tests across chromium + mobile-chrome)
+# Playwright E2E browser tests (panel UI across chromium + mobile-chrome)
 ./run_tests.sh --e2e
 
-# Everything (fast + slow + benchmark + E2E, ~12 min)
+# Same E2E suite against the minified build (the bytes users download)
+./run_tests.sh --e2e-min
+
+# Everything (fast + slow + both E2E runs)
 ./run_tests.sh --all
 
 # Run a single test file
@@ -57,8 +60,8 @@ pip install paho-mqtt
 # Syntax check
 python3 -m compileall custom_components/ha_washdata tests/ --quiet
 
-# Start mock socket simulator (manual end-to-end)
-python3 devtools/mqtt_mock_socket.py --speedup 720 --default LONG
+# Start mock socket simulator (manual end-to-end; web UI on :8080)
+python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
 ```
 
 See [Test Categories](#test-categories-fast--slow--benchmark) for the full
@@ -68,18 +71,20 @@ suite and how to opt in to slow / benchmark / E2E runs.
 
 ## Test Categories (fast / slow / benchmark)
 
-Tests are split into four categories so the dev loop stays fast. The Python
-tests use pytest markers; the browser tests are a separate Playwright suite. The
-default `./run_tests.sh` (and raw `pytest tests/`) runs only the **fast** subset
-– about 30 seconds for UI / config / unit changes. The other categories are
-opt-in for releases and CI (`--slow`, `--bench`, `--e2e`, or `--all`).
+Tests are split into tiers so the dev loop stays fast. The Python tests use
+pytest markers; the browser tests are a separate Playwright suite; the test box is
+a real Home Assistant container. The default `./run_tests.sh` (and raw
+`pytest tests/`) runs only the **fast** subset, well under a minute. The other
+tiers are opt-in for releases and CI.
 
-| Category    | Marker / runner        | What it covers                                                              | Default? |
+| Tier        | Marker / runner        | What it covers                                                              | Default? |
 |-------------|------------------------|------------------------------------------------------------------------------|----------|
-| **fast**    | (none)                 | Unit & integration tests with mocked dependencies, issue reproducers         | ✅ runs  |
-| **slow**    | `@pytest.mark.slow`    | Real-data replays from `cycle_data/`, stress simulations, full HA flow       | ❌ `--slow` |
-| **benchmark** | `@pytest.mark.benchmark` | Performance characterization (timing prints, no functional assertions)    | ❌ `--bench` |
-| **e2e**     | Playwright (`playwright-tests/`) | Full panel UI across chromium + mobile-chrome (332 tests). Required for any panel change. | ❌ `--e2e` |
+| **fast**    | (none)                 | Unit and integration tests with frozen time and mocked Home Assistant, issue reproducers, work budgets (`tests/test_perf_budgets.py`). An autouse guard in `tests/conftest.py` replays every recorded service call through Home Assistant's real schemas. Also runs the headless panel render smoke test. | ✅ runs  |
+| **slow**    | `@pytest.mark.slow`    | Real-data replays from `cycle_data/` (maintainer-local, gitignored), stress simulations, full HA flow | ❌ `--slow` |
+| **benchmark** | `@pytest.mark.benchmark` | Empty: no test carries this marker any more; `--bench` only prints a note. Performance is guarded by the work budgets in the fast tier. | ❌ `--bench` |
+| **e2e**     | Playwright (`playwright-tests/`) | Full panel UI across chromium + mobile-chrome, against the readable panel source. Required for any panel change. | ❌ `--e2e` |
+| **e2e-min** | Playwright, `PANEL_BUILD=min` | The same specs against the minified `*.min.js` (what users download). Fails if the build is stale. | ❌ `--e2e-min` |
+| **test box** | `devtools/testbox/` (Docker) | A real Home Assistant with the working tree mounted: config flow, storage migration, WS API, entity wiring, notification delivery. Timing is compressed, so it proves behaviour, not minute accuracy. See `devtools/testbox/README.md`. | ❌ manual |
 
 Run the browser suite with `./run_tests.sh --e2e`, or directly:
 `cd playwright-tests && npx playwright test` (single spec:
@@ -90,14 +95,18 @@ or change a panel feature, add or update the matching spec in `playwright-tests/
 ### Running each category
 
 ```bash
-./run_tests.sh              # Fast suite only (default, ~30s)
+./run_tests.sh              # Fast suite only (default)
 ./run_tests.sh --slow       # Only slow tests (real-data replays, stress sims)
-./run_tests.sh --bench      # Only benchmarks
-./run_tests.sh --all        # Everything (~12 min)
+./run_tests.sh --e2e        # Playwright E2E against the readable panel source
+./run_tests.sh --e2e-min    # Playwright E2E against the minified build
+./run_tests.sh --all        # Everything (fast + slow + both E2E runs)
 
 # Pass extra pytest args after the mode keyword:
 ./run_tests.sh --slow -v -k verify_alignment
 ./run_tests.sh -k cycle_detector            # fast subset, filtered
+
+# Real Home Assistant (see devtools/testbox/README.md first)
+cd devtools/testbox && ./up.sh --fresh && ./smoke.sh
 ```
 
 The default-skip filter lives in `pytest.ini` (`addopts = -m "not slow and not benchmark"`).
@@ -119,28 +128,21 @@ import pytest
 pytestmark = pytest.mark.slow
 ```
 
-…or per test for mixed files (see `tests/test_analysis_bench.py`):
+...or per test for mixed files:
 
 ```python
-@pytest.mark.benchmark
-def test_dtw_lite_performance():
+@pytest.mark.slow
+def test_replays_every_cycle():
     ...
 ```
 
 ### Currently-marked files
 
-**slow:** `tests/repro/test_comprehensive_stress_suite.py`,
-`tests/repro/test_stress_smart_termination.py`,
-`tests/repro/test_smart_termination.py`,
-`tests/test_verify_alignment.py`, `tests/test_real_data.py`,
-`tests/test_real_data_suggestions.py`, `tests/test_trailing_zero_impact.py`,
-`tests/test_integration_flow.py`, `tests/test_reprocessing.py`,
-`tests/test_phase_segmenter.py`, `tests/test_playground_detail.py`,
-`tests/test_issue_offdelay_smart_debounce.py`, `tests/test_matching_tuner.py`,
-`tests/test_issue_296_anticrease_back_to_back.py`
+The list changes often, so query it instead of keeping a copy here:
 
-**benchmark:** `tests/test_benchmark_matching.py`,
-`tests/test_analysis_bench.py::test_dtw_lite_performance`
+```bash
+grep -rl "mark.slow" tests/
+```
 
 ---
 
@@ -152,52 +154,41 @@ Verify that the system correctly handles realistic cycle time variance.
 
 ### Test Setup
 
-1. **Start mock socket with specific variability:**
+1. **Start the mock socket with a cycle source** (a WashData export or diagnostics
+   dump; its completed cycles with a power trace become the templates):
 
 ```bash
 cd /root/ha_washdata
-# Force 5% variability for testing
-python3 devtools/mqtt_mock_socket.py --speedup 720 --default LONG --variability 0.05
+python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
 ```
 
-2. **Expected output:**
+2. **Set the variance in the web UI** (`http://localhost:8080`, **Simulation
+   Parameters**): set **Variability** to `0.05`, then press **START**. Variability
+   stretches or compresses each of 5 cycle segments by a random factor in
+   `1 +/- variability` (stored default 0.2). There is no `--variability` flag.
+
+3. **Expected output** (console and the web UI log):
 
 ```
-[INFO] Starting MQTT mock socket
-[INFO] Publishing to topic: home/laundry/power
-[VARIANCE] Applied +8.3% duration variance (factor: 1.083x)
-[INFO] Simulating LONG cycle (~2:39)
-[INFO] Phase 1/3: heating for 161 seconds...
-...
-[INFO] Cycle complete, cycle duration: 164s
+Synthesizing cycle from: <profile name>
+Playing <N> samples (~<S>s wall time, profile: <profile name>)
+Cycle Completed: <profile name> (took <S>s)
 ```
 
 ### Verification
 
-1. **Watch console for variance messages:**
-   - Should see `[VARIANCE]` logged each cycle
-   - Percentage should be between -15% and +15%
+1. **Compare durations:** the sample count in the `Playing ...` line and the
+   session history vary from run to run with Variability.
 
 2. **Check cycle durations in Home Assistant logs:**
 
 ```bash
-grep -i "cycle_duration\|variance" /path/to/ha/logs/home-assistant.log
+grep -i "cycle_duration" /path/to/ha/logs/home-assistant.log
 ```
 
-3. **Create profiles and verify matching:**
-
-```yaml
-# Via Home Assistant Developer Tools
-
-# 1. Run a 60°C Cotton cycle (base duration ~60 min)
-# 2. Check detected duration in sensor.time_remaining
-# 3. Run another cycle with variance (~52-68 min depending on variance)
-# 4. Verify it still matches the "60°C Cotton" profile
-
-# Log should show:
-# [DEBUG] Matched profile '60°C Cotton' with expected duration 3600s
-# [DEBUG] Duration ratio: 0.95 (±5%) - ACCEPTED (tolerance: ±25%)
-```
+3. **Create profiles and verify matching:** run the same program several times
+   and check it keeps matching the same profile (panel Cycles tab, or the
+   matched-program sensor).
 
 ### Expected Results
 
@@ -206,30 +197,25 @@ grep -i "cycle_duration\|variance" /path/to/ha/logs/home-assistant.log
 | Same program, +10% variance | Matches profile (confidence ~0.7+) |
 | Same program, -10% variance | Matches profile (confidence ~0.7+) |
 | Different program | Rejected or low confidence |
-| Variance > ±25% | Rejected (duration out of tolerance) |
+| Duration outside 0.10x-1.8x of the profile | Rejected by the Stage-1 duration gate |
 
 ### Troubleshooting
 
-**Problem:** No variance messages in console
+**Problem:** No readings arrive in Home Assistant
 
 ```bash
-# Check mock socket is publishing:
-mosquitto_sub -h localhost -t "home/laundry/power"
+# Check the mock socket is publishing (discovery prefix "homeassistant" by default):
+mosquitto_sub -h <broker> -t "homeassistant/sensor/mock_washer_power_power/state"
 # Should see power values changing
-
-# Verify variance code is enabled:
-grep -n "variance_factor" devtools/mqtt_mock_socket.py
 ```
 
 **Problem:** Cycles not matching despite variance
 
-```yaml
+```bash
 # Variance is handled in several places:
-# 1. Mock socket: --variability (default 0.15)
-# 2. Profile matching: ±25% duration tolerance
-# 3. Shape Matching: NumPy correlation score (must be > learning_confidence)
-
-# Check the duration-ratio gate + tolerance (see const.py MATCH_* / profile_duration_tolerance):
+# 1. Mock socket: Variability (web UI)
+# 2. Profile matching: Stage-1 duration gate (profile_match_min/max_duration_ratio, 0.10-1.8)
+# 3. Shape matching: composite similarity score (must reach profile_match_threshold)
 grep -n "MATCH_\|DURATION_RATIO" custom_components/ha_washdata/const.py
 ```
 
@@ -255,7 +241,8 @@ data:
 Or use mock socket:
 
 ```bash
-python3 devtools/mqtt_mock_socket.py --speedup 720 --default SHORT
+python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
+# Web UI (:8080): pick a short program under "Imported Cycle Registry" (Play Next), then START
 ```
 
 2. **Monitor progress entity:**
@@ -387,7 +374,8 @@ data:
 2. **Run another cycle to create data:**
 
 ```bash
-python3 devtools/mqtt_mock_socket.py --speedup 720 --default LONG
+python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
+# Web UI (:8080): press START (or send ON to the Mock Washer Start switch)
 ```
 
 3. **Monitor Home Assistant events:**
@@ -493,7 +481,7 @@ grep "Applying correction learning\|avg_duration" home-assistant.log
 
 ```yaml
 # Future cycles use the recomputed avg_duration (robust median over labelled cycles)
-# Matching then uses the recomputed avg ± tolerance (default ±25%)
+# Matching then uses the recomputed avg within the Stage-1 duration gate (0.10x-1.8x by default)
 ```
 
 ### Test 3D: Verify Learning Stats
@@ -551,7 +539,7 @@ Verify that natural finishes show ✓ (completed or force_stopped) and abnormal 
 ### Steps
 
 1. Normal completion (✓ completed):
-  - Run a normal cycle with the mock socket (e.g., LONG) and let it finish.
+  - Run a normal cycle with the mock socket and let it finish.
   - Verify status in logs/diagnostics shows `status: completed`.
 
 2. Watchdog finish while low-power waiting (✓ force_stopped):
@@ -561,7 +549,7 @@ Verify that natural finishes show ✓ (completed or force_stopped) and abnormal 
 
 3. Interrupted (✗ interrupted):
   - Start a cycle, then abruptly cut power to 0W early (e.g., after ~60s).
-  - Or use a fault profile (e.g., `LONG_INCOMPLETE`) and stop updates before low-power wait.
+  - With the mock socket: press STOP mid-cycle (it publishes 0 W).
   - Verify status shows `status: interrupted`.
 
 ### Verify
@@ -681,158 +669,89 @@ pytest tests/test_empty_profile_deletion.py -v
 
 ## Mock Socket Reference
 
+`devtools/mqtt_mock_socket.py` is a NiceGUI web app that publishes a synthetic power
+sensor over MQTT. Every cycle is synthesised from a recorded cycle (a template) taken
+from a WashData export or diagnostics dump, so there are no built-in cycle types and
+no fault-injection commands.
+
 ### Quick Start
 
 ```bash
-cd /root/ha_washdata/devtools
-pip install paho-mqtt  # If not already installed
+cd /root/ha_washdata
+pip install paho-mqtt nicegui   # not in requirements-dev.txt
 
-# Default: 720x speedup (2h → 10s)
-python3 mqtt_mock_socket.py
-
-# Custom speedup
-python3 mqtt_mock_socket.py --speedup 360   # 2x speed
-python3 mqtt_mock_socket.py --speedup 1440  # 4x speed
-
-# Custom cycle type
-python3 mqtt_mock_socket.py --default SHORT   # 45 min base
-python3 mqtt_mock_socket.py --default MEDIUM  # 90 min base
-python3 mqtt_mock_socket.py --default LONG    # 159 min base
+python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
+# Open http://localhost:8080 and press START
 ```
 
-### Parameters
+### Command-line flags
+
+| Flag | Default | Purpose |
+|------|---------|---------|
+| `--web-port` | 8080 | Port of the web UI |
+| `--mqtt-host` | saved setting | MQTT broker host |
+| `--mqtt-port` | saved setting | MQTT broker port |
+| `--cycle-source` | saved setting | Cycle data JSON to load templates from |
+
+These are the only flags. Speedup, jitter, variability and the rest are set in the
+web UI and saved in `devtools/mock_socket.db`, so they survive restarts.
+
+Broker settings resolve as: the command-line flag, else the value saved from the web
+UI's **MQTT Settings**, else `MQTT_HOST` / `MQTT_PORT` / `MQTT_USERNAME` /
+`MQTT_PASSWORD` from `devtools/mqtt_secrets.py` (or `priv_secrets.py`). The same file
+can set `MQTT_DISCOVERY_PREFIX` (default `homeassistant`).
+
+### Web UI
+
+**Simulation Parameters** (stored defaults):
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| Speedup | 720 | Time acceleration factor (1 = real time) |
+| Jitter (W) | 5 | Noise added to every reading |
+| Variability | 0.2 | Randomly stretches/compresses each of 5 cycle segments (0-1) |
+| Amp. Scaling | 0.1 | Randomly scales the cycle's power amplitude (0-1) |
+| Early Low Prob. | 0.2 | Probability of dropping to 0 W in the last 2-5% of the cycle |
+| Timing Jitter Prob. / Timing Jitter (s) | 0.1 / 0.5 | Probability and size of reporting-time irregularities |
+| Update Interval (s) | 1.0 | Cycle seconds between published readings (divided by Speedup on the wall clock) |
+| Debug Log | off | Log every MQTT payload |
+
+Other panels:
+
+- **Cycle Source**: upload a diagnostics or export JSON. Completed cycles with a power
+  trace become templates.
+- **Imported Cycle Registry**: lists the templates; **Play Next** picks the next one.
+- **Continuous Mode**: run cycles back to back with an interval in minutes, optionally
+  following a comma-separated **Profile Sequence** of profile names (otherwise random).
+- **START / PAUSE**: start, stop, pause and resume the current cycle. The chart and
+  session history show what was published.
+
+### MQTT entities
+
+Published through MQTT discovery under device **Mock Washer Socket**:
+
+| Entity | Topic (default prefix) |
+|--------|------------------------|
+| Mock Washer Power (W) | `homeassistant/sensor/mock_washer_power_power/state` |
+| Mock Washer Start switch | command `homeassistant/switch/mock_washer_power/set` (`ON` starts a cycle, `OFF` stops it) |
 
 ```bash
-python3 mqtt_mock_socket.py \
-  --host localhost        # MQTT broker (default: localhost)
-  --port 1883            # MQTT port (default: 1883)
-  --speedup 720          # Time compression (default: 720)
-  --sample 60            # Sampling period in seconds (default: 60)
-  --jitter 15            # Power noise ±W (default: 15)
-  --variability 0.15      # Cycle duration variance percentage (default: 0.15)
-  --default LONG         # Default cycle (default: LONG)
+mosquitto_pub -h <broker> -t homeassistant/switch/mock_washer_power/set -m ON
 ```
 
-### Simulated Cycles
-
-| Type | Base Duration | Phases |
-|------|--------------|--------|
-| SHORT | 45 min | Heat (5m), Wash (15m), Spin (5m) |
-| MEDIUM | 90 min | Heat (10m), Wash (40m), Rinse (20m), Spin (20m) |
-| LONG | 159 min | Heat (20m), Wash (60m), Rinse (40m), Spin (39m) |
-
-### Fault Injection Modes
-
-Append suffixes to cycle types to simulate real-world failures:
-
-| Mode | Example | Scenario | Tests |
-|------|---------|----------|-------|
-| Normal | `LONG` | Clean completion | Baseline detection |
-| `_DROPOUT` | `LONG_DROPOUT` | Sensor offline | Watchdog timeout |
-| `_GLITCH` | `MEDIUM_GLITCH` | Power noise/spikes | Smoothing filter |
-| `_STUCK` | `SHORT_STUCK` | Phase loops | Forced cycle end |
-| `_INCOMPLETE` | `LONG_INCOMPLETE` | Never finishes | Stale detection |
-
-Note: The examples above use both a generic topic (e.g., `home/laundry/power`) and the mock's command topic (`homeassistant/mock_washer_power/cmd`). Adjust topics to match your environment.
-
-**Usage:**
-```bash
-# Normal cycles
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'LONG'
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'MEDIUM'
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'SHORT'
-
-# With fault injection
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'LONG_DROPOUT'      # Sensor offline
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'MEDIUM_GLITCH'     # Power noise
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'SHORT_STUCK'       # Stuck phase
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'LONG_INCOMPLETE'   # Never ends
-
-# Stop
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'OFF'
-```
-
-### Fault Scenario Details
-
-#### A. DROPOUT (Sensor Offline)
-- **Scenario:** Sensor loses connection mid-cycle (~60% through)
-- **Expected:** Watchdog detects no updates for ~120s, forces cycle end
-- **Tests:** Connection recovery, stale cycle detection
-
-#### B. GLITCH (Power Noise)
-- **Scenario:** 15% chance of brief 0W dips or power spikes per reading
-- **Expected:** 5-sample moving average smooths noise, cycle continues
-- **Tests:** Smoothing filter, no false cycle end
-
-#### C. STUCK (Phase Loops)
-- **Scenario:** One phase repeats indefinitely (~5 loops)
-- **Expected:** 4-hour safety timeout or watchdog forces end
-- **Tests:** Stuck detection, forced cycle completion
-
-#### D. INCOMPLETE (Never Finishes)
-- **Scenario:** Cycle stops publishing (frozen at last value)
-- **Expected:** Watchdog detects stalled sensor, forces cycle end
-- **Tests:** Stale detection, watchdog intervention
-
-### MQTT Configuration
-
-Default:
-- **Host:** localhost
-- **Port:** 1883
-- **Topic:** homeassistant/mock_washer_power/power
-- **Payload:** Power in watts (0-500)
-
-Override via environment:
-```bash
-export MQTT_HOST=192.168.1.100
-export MQTT_PORT=1883
-python3 mqtt_mock_socket.py
-```
-
-### Console Output
-
-```
-======================================================================
-MQTT Mock Washer Socket - Ready for Testing
-======================================================================
-Connected to MQTT: localhost:1883
-Speedup: 720x, Jitter: ±15W, Sample: 60s
-
-[INFO] Starting cycle: LONG (~2:39)
-[VARIANCE] Applied +8.3% duration variance (factor: 1.083x)
-[INFO] Phase 1/3: heating for 22 seconds... Power: 150W
-[INFO] Phase 2/3: washing for 67 seconds... Power: 250W
-[INFO] Phase 3/3: spinning for 44 seconds... Power: 350W
-[INFO] Cycle complete, duration: 168s
-```
-
-### Features
-
-✅ **Realistic simulation** - ±15% duration variance  
-✅ **Multiple cycle types** - SHORT, MEDIUM, LONG  
-✅ **Fault injection** - DROPOUT, GLITCH, STUCK, INCOMPLETE  
-✅ **Configurable parameters** - speedup, jitter, sampling  
-✅ **Detailed logging** - All events visible in console  
-✅ **MQTT autodiscovery** - Entities auto-appear in HA  
+Point a WashData device at the Mock Washer Power sensor.
 
 ### What to Verify
 
 1. **Cycle Detection**
-   - ✅ Binary sensor `running` matches active cycle
-   - ✅ Cycle ends at expected time (not premature, not hanging)
-   - ✅ Power profile saved in compressed format
+   - Binary sensor `running` matches the active cycle
+   - Cycle ends at the expected time (not premature, not hanging)
 
-2. **Fault Handling**
-   - ✅ DROPOUT: Ends when sensor offline (watchdog)
-   - ✅ GLITCH: Completes despite noise (moving average)
-   - ✅ STUCK: Eventually ends (timeout or watchdog)
-   - ✅ INCOMPLETE: Detected as stalled (watchdog)
-
-3. **Integration State**
-   - ✅ `washer_program` shows detected program
-   - ✅ `time_remaining` updates while running
-   - ✅ `cycle_progress` shows 0-100%
-   - ✅ No "unknown" state thrashing
+2. **Integration State**
+   - The matched-program sensor shows the detected program
+   - Time remaining updates while running
+   - Progress shows 0-100%
+   - No "unknown" state thrashing
 
 ---
 
@@ -932,7 +851,7 @@ grep "ha_washdata_cycle_started\|ha_washdata_cycle_ended" home-assistant.log | w
 cd /root/ha_washdata
 ./run_tests.sh
 
-# Run everything (fast + slow + benchmark, ~12 min)
+# Run everything (fast + slow + both E2E runs)
 ./run_tests.sh --all
 
 # Run specific test
@@ -952,7 +871,7 @@ fast/slow/benchmark split.
 ### Before Deployment
 
 - [ ] Syntax: `python3 -m py_compile custom_components/ha_washdata/*.py`
-- [ ] Mock socket: `python3 devtools/mqtt_mock_socket.py --speedup 720`
+- [ ] Mock socket: `python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source <export.json>`, one cycle run from the web UI
 - [ ] Progress reaches 100% on cycle completion
 - [ ] Progress resets to 0% after the reset delay (default 30 min) idle
 - [ ] Quick restart cancels reset timer

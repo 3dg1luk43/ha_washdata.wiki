@@ -7,23 +7,25 @@ Note: Some examples use "washer" in topic/entity names, but the same tooling app
 All testing and mock socket documentation has been consolidated into [Testing](https://github.com/3dg1luk43/ha_washdata/wiki/Testing):
 
 - Mock socket reference & parameters
-- Fault injection scenarios
 - Testing procedures
 - Debugging guide
 
 ## Quick Start
 
 ```bash
-cd /root/ha_washdata/devtools
-pip install paho-mqtt
-python3 mqtt_mock_socket.py --speedup 720
+cd /root/ha_washdata
+pip install paho-mqtt nicegui
+python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
 ```
 
-In another terminal:
+Open the web UI on `http://localhost:8080` (`--web-port` to change) and press **START**,
+or from another terminal:
 ```bash
-mosquitto_pub -t homeassistant/mock_washer_power/cmd -m 'LONG'
+mosquitto_pub -h <broker> -t homeassistant/switch/mock_washer_power/set -m ON
 ```
 
+The only flags are `--web-port`, `--mqtt-host`, `--mqtt-port` and `--cycle-source`;
+speedup, variability and the other simulation parameters are set in the web UI.
 See [https://github.com/3dg1luk43/ha_washdata/wiki/Testing#mock-socket-reference](https://github.com/3dg1luk43/ha_washdata/wiki/Testing#mock-socket-reference) for full documentation.
 
 ---
@@ -100,10 +102,11 @@ which is gitignored and therefore absent on a runner. Run them locally
 
 ## Diagnostic Analyser (`analyze_diag.py`)
 
-Analyses a WashData diagnostic export (JSON) and compares the device's
-**current settings** against **optimal settings derived from its own cycle
-history**.  Uses the same heuristics as the in-HA suggestion engine but runs
-fully offline - no Home Assistant required.
+Shows what the **shipped suggestion engine** would propose for one WashData export or
+diagnostics dump, offline. It builds the device's real manager from the file's own settings,
+rebuilds the program envelopes with the current code, runs every suggestion pass and shows
+what the Settings tab would list. It has no heuristics of its own (until 0.5.8 it carried a
+drifted copy of the suggestion formulas).
 
 ### Usage
 
@@ -111,33 +114,47 @@ fully offline - no Home Assistant required.
 # From the repository root with the venv activated:
 source .venv/bin/activate
 
-# Pass the export file as an argument
 python3 devtools/analyze_diag.py path/to/diagnostics_export.json
-
-# Or let it prompt you interactively
-python3 devtools/analyze_diag.py
-
-# Plain text output (no ANSI colours - good for CI or piping)
+python3 devtools/analyze_diag.py                      # prompts for the file
 python3 devtools/analyze_diag.py --no-color export.json
+python3 devtools/analyze_diag.py export.json --json out.json
 ```
 
 ### What it produces
 
-| Section | Parameters analysed |
-|---------|--------------------|
-| **Power Thresholds** | `stop_threshold_w`, `start_threshold_w`, `running_dead_zone` |
-| **Energy Gates** | `end_energy_threshold`, `start_energy_threshold` |
-| **Timing & Operational** | `watchdog_interval`, `no_update_active_timeout`, `off_delay`, `min_off_gap`, `profile_match_interval` |
-| **Matching & Learning** | `duration_tolerance`, `profile_duration_tolerance`, `min/max_duration_ratio` |
+Per suggestible setting: the value the device runs with (its option, else the device
+default), what the engine proposes now, the suggestion stored in the file, and the engine's
+reason. Then a per-program cycle summary. Suggestions the Settings tab would hide (muted, or
+equal to what the device already runs) are left out, as in the panel.
 
-Each row shows the **current value**, **suggested value**, a **% change arrow**, and a one-line **rationale**.  A summary at the end lists how many parameters can be improved and where to apply them in the HA UI.
-
-The report also surfaces any **suggestions already computed by live HA operation** (stored in `manager_state.suggestions` inside the export) alongside the offline analysis - useful for cross-checking.
-
-A **Cycle History** table at the bottom lists every detected programme with its average duration, standard deviation, and coefficient of variation so you can immediately see which programmes are consistently recognised vs. which are noisy.
+The cadence model is rebuilt from the stored traces, which is the one approximation.
 
 ### How to get a diagnostic export
 
 1. In Home Assistant go to **Settings → Devices & Services → WashData**.
 2. Click the three-dot menu on the device card and choose **Download Diagnostics**.
 3. Pass the downloaded `.json` file to `analyze_diag.py`.
+
+---
+
+## Evaluation harnesses
+
+Committed harnesses that tuning and accuracy claims rest on. Run from the repo root.
+Except `docs_check.py`, they replay the maintainer-local `cycle_data/` corpus
+(gitignored), so they cannot run on a fresh clone. `--help` (or the module docstring
+where a script takes no arguments) has the detail.
+
+| Command | What it measures |
+|---------|------------------|
+| `python3 devtools/eval.py run --mode fast` | Leave-one-cycle-out evaluation of the shipped matcher (`--mode full` for every scorable fold) |
+| `python3 devtools/eval.py compare BASE.json NEW.json` | Paired comparison of two `run` results |
+| `python3 devtools/end_gate_eval.py --loo --all-formats` | What the fallback end gate costs and saves on real traces: end lag, early ends, splits (`--loo`: leave-one-out; `--all-formats`: diagnostics dumps too) |
+| `python3 devtools/eta_eval.py` | The live ETA on real traces: when it first appears and how wrong it is |
+| `python3 devtools/energy_projection_eval.py` | Accuracy of the live projected-energy figure, leave-one-out |
+| `python3 devtools/decisive_margin_eval.py` | How often the mid-cycle decisive-margin bypass fires with no runner-up |
+| `python3 devtools/min_off_gap_eval.py` | Splits and merges for each candidate `min_off_gap` statistic (replays unmatched) |
+| `python3 devtools/playground_parity_eval.py` | Whether a Playground replay decides what the live integration decides (`--mode replay` or `--mode match`) |
+| `python3 devtools/suggestion_loop_eval.py` | Iterates "Apply all" on every corpus device: fixed point, oscillation or ladder |
+| `python3 devtools/terminal_drop_plugpull_eval.py` | Synthetic plug-pull: how fast the terminal-drop finalize closes a cut cycle |
+| `python3 devtools/margin_display_fit.py RESULT.json` | Fits the Status card's "~N% sure" figure from the live match margin (input: an `eval.py` result) |
+| `python3 devtools/docs_check.py` | Docs consistency check: symbol anchors, constant values, register ids, em dash ratchet, deep-dive identifiers |

@@ -60,8 +60,8 @@ pip install paho-mqtt nicegui
 # Syntax check
 python3 -m compileall custom_components/ha_washdata tests/ --quiet
 
-# Start mock socket simulator (manual end-to-end; web UI on :8080)
-python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
+# Start the mock MQTT plug (manual end-to-end; web UI on :8080)
+python3 devtools/mqtt_mock_socket.py --source path/to/washdata_export.json
 ```
 
 See [Test Categories](#test-categories-fast--slow--benchmark) for the full
@@ -669,10 +669,19 @@ pytest tests/test_empty_profile_deletion.py -v
 
 ## Mock Socket Reference
 
-`devtools/mqtt_mock_socket.py` is a NiceGUI web app that publishes a synthetic power
-sensor over MQTT. Every cycle is synthesised from a recorded cycle (a template) taken
-from a WashData export or diagnostics dump, so there are no built-in cycle types and
-no fault-injection commands.
+`devtools/mqtt_mock_socket.py` runs one or more mock smart plugs over MQTT. Each plug plays
+stored cycles from a WashData export or diagnostics dump into your Home Assistant, so you
+can watch detection, matching, notifications and the panel react to a real cycle. It does
+not measure accuracy: the `devtools/*_eval.py` harnesses do that.
+
+It keeps three things apart:
+
+- **The appliance**: a stored cycle, played as recorded. Each run is re-timed and re-scaled
+  as a whole (±5% by default), so it is not a byte-identical copy of a cycle WashData has
+  already seen.
+- **The scenario**: what happens around the cycle. Each one reproduces a failure the
+  integration has had, sized from that device's own settings.
+- **The plug's reporting**: when a reading actually reaches Home Assistant.
 
 ### Quick Start
 
@@ -680,72 +689,86 @@ no fault-injection commands.
 cd /root/ha_washdata
 pip install paho-mqtt nicegui   # not in requirements-dev.txt
 
-python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
-# Open http://localhost:8080 and press START
+python3 devtools/mqtt_mock_socket.py --source path/to/washdata_export.json
+# Open http://localhost:8080 and press Start (or press the plug's Start button in HA)
 ```
 
-### Command-line flags
+The broker comes from `devtools/priv_secrets.py` (`MQTT_HOST`, `MQTT_PORT`,
+`MQTT_USERNAME`, `MQTT_PASSWORD`, optionally `MQTT_DISCOVERY_PREFIX`, `MQTT_USE_TLS`),
+overridable with `--mqtt-host` / `--mqtt-port`. Plug settings are saved in
+`devtools/mock_socket_config.json`.
 
-| Flag | Default | Purpose |
-|------|---------|---------|
-| `--web-port` | 8080 | Port of the web UI |
-| `--mqtt-host` | saved setting | MQTT broker host |
-| `--mqtt-port` | saved setting | MQTT broker port |
-| `--cycle-source` | saved setting | Cycle data JSON to load templates from |
+### Scenarios
 
-These are the only flags. Speedup, jitter, variability and the rest are set in the
-web UI and saved in `devtools/mock_socket.db`, so they survive restarts.
+| Scenario | What happens | A correct WashData |
+|----------|--------------|--------------------|
+| `clean` | the cycle as recorded | one cycle, matched, stored once |
+| `delay-start` | 30 min in the standby band first | starts with the programme, not before |
+| `soak` | a 0 W pause of min_off_gap + 2 min inside the programme | one cycle (two is the soak split) |
+| `dropout` | the plug is unavailable for 2 x off_delay halfway through | the cycle survives the outage |
+| `plug-pull` | power cut at 90% of the programme | ends once; dishwashers with a confident match end fast |
+| `standby-above-stop` | an hour of standby between the stop and start thresholds | ends via the standby-band finalize |
+| `anti-crease` | 30 min of standby with a short tumble every ~5 min | one cycle; the tumbles start nothing |
+| `back-to-back` | two loads 1.5 x min_off_gap apart | two cycles |
+| `idle-blips` | 30 min idle with six spikes below the start gates | no cycle |
 
-Broker settings resolve as: the command-line flag, else the value saved from the web
-UI's **MQTT Settings**, else `MQTT_HOST` / `MQTT_PORT` / `MQTT_USERNAME` /
-`MQTT_PASSWORD` from `devtools/mqtt_secrets.py` (or `priv_secrets.py`). The same file
-can set `MQTT_DISCOVERY_PREFIX` (default `homeassistant`).
+### Plug reporting modes
 
-### Web UI
+| Mode | Behaviour |
+|------|-----------|
+| `recorded` | at the trace's own report times, which is what HA saw from the real plug; 0 W every 60 s while idle |
+| `on-change` | a change past 1 W or 5% (at most every 5 s), plus a heartbeat after 5 min of silence |
+| `silent` | on change only, no heartbeat: at a steady draw nothing reaches HA, so only WashData's watchdog drives the detector |
+| `poll-30s` | every 30 s, unchanged values included |
 
-**Simulation Parameters** (stored defaults):
+### Time
 
-| Setting | Default | Effect |
-|---------|---------|--------|
-| Speedup | 720 | Time acceleration factor (1 = real time) |
-| Jitter (W) | 5 | Noise added to every reading |
-| Variability | 0.2 | Randomly stretches/compresses each of 5 cycle segments (0-1) |
-| Amp. Scaling | 0.1 | Randomly scales the cycle's power amplitude (0-1) |
-| Early Low Prob. | 0.2 | Probability of dropping to 0 W in the last 2-5% of the cycle |
-| Timing Jitter Prob. / Timing Jitter (s) | 0.1 / 0.5 | Probability and size of reporting-time irregularities |
-| Update Interval (s) | 1.0 | Cycle seconds between published readings (divided by Speedup on the wall clock) |
-| Debug Log | off | Log every MQTT payload |
+The default is real time. `--speedup N` exists, but every WashData timer counts real
+seconds, so a compressed run means nothing until the Home Assistant side is compressed
+too. The tool prints the exact options to divide and what never scales (the dishwasher
+30 min floor, the 10 min standby window, short gaps between loads).
 
-Other panels:
+### Command line
 
-- **Cycle Source**: upload a diagnostics or export JSON. Completed cycles with a power
-  trace become templates.
-- **Imported Cycle Registry**: lists the templates; **Play Next** picks the next one.
-- **Continuous Mode**: run cycles back to back with an interval in minutes, optionally
-  following a comma-separated **Profile Sequence** of profile names (otherwise random).
-- **START / PAUSE**: start, stop, pause and resume the current cycle. The chart and
-  session history show what was published.
+```bash
+python3 devtools/mqtt_mock_socket.py --list --source <export.json>      # scenarios, modes, programmes
+python3 devtools/mqtt_mock_socket.py --dry-run --source <export.json> --scenario soak --mode silent
+python3 devtools/mqtt_mock_socket.py --headless --source <export.json> --play random \
+    --scenario back-to-back --runs 3 --gap-min 20 --exit-after-min 30
+```
+
+`--dry-run` prints what a run would publish without touching MQTT. `--headless` runs
+without the web UI and does not change the saved settings.
 
 ### MQTT entities
 
-Published through MQTT discovery under device **Mock Washer Socket**:
+One device per plug (the default is **Mock Washer Socket**):
 
-| Entity | Topic (default prefix) |
-|--------|------------------------|
-| Mock Washer Power (W) | `homeassistant/sensor/mock_washer_power_power/state` |
-| Mock Washer Start switch | command `homeassistant/switch/mock_washer_power/set` (`ON` starts a cycle, `OFF` stops it) |
+| Entity | Purpose |
+|--------|---------|
+| Power (W), Energy (kWh) | what WashData reads; energy is integrated from the true draw |
+| Relay | off cuts the appliance's power and freezes its programme, which is what WashData's pause-via-switch option does |
+| Connected | off takes the plug off the network: HA sees it unavailable while the appliance runs |
+| Program, Scenario, Reporting | selects for the next run |
+| Start, Stop | buttons |
 
-```bash
-mosquitto_pub -h <broker> -t homeassistant/switch/mock_washer_power/set -m ON
-```
+State lives under `washdata_mock/<plug id>/`. Killing the mock marks every plug
+unavailable (MQTT last will). The power sensor and relay keep their pre-0.5.8 unique ids,
+so a WashData device already pointed at the mock's power sensor keeps working.
 
-Point a WashData device at the Mock Washer Power sensor.
+### The ledger
+
+Every finished run appends a line to `devtools/mock_socket_ledger.jsonl`: the scenario,
+the plug mode, the cycles played, and the real start and end (UTC) of each cycle the
+appliance ran. Compare it with the cycles WashData stored to see whether it got the run
+right.
 
 ### What to Verify
 
 1. **Cycle Detection**
    - Binary sensor `running` matches the active cycle
-   - Cycle ends at the expected time (not premature, not hanging)
+   - The stored cycles match the ledger: as many as it lists, starting and ending near
+     its times (not early, not hanging)
 
 2. **Integration State**
    - The matched-program sensor shows the detected program

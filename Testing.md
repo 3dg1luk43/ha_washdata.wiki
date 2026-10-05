@@ -60,7 +60,7 @@ pip install paho-mqtt nicegui
 # Syntax check
 python3 -m compileall custom_components/ha_washdata tests/ --quiet
 
-# Start the mock MQTT plug (manual end-to-end; web UI on :8080)
+# Start the mock MQTT plug (manual end-to-end; web UI on :8081)
 python3 devtools/mqtt_mock_socket.py --source path/to/washdata_export.json
 ```
 
@@ -162,7 +162,7 @@ cd /root/ha_washdata
 python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
 ```
 
-2. **Set the variance in the web UI** (`http://localhost:8080`, **Simulation
+2. **Set the variance in the web UI** (`http://localhost:8081`, **Simulation
    Parameters**): set **Variability** to `0.05`, then press **START**. Variability
    stretches or compresses each of 5 cycle segments by a random factor in
    `1 +/- variability` (stored default 0.2). There is no `--variability` flag.
@@ -242,7 +242,7 @@ Or use mock socket:
 
 ```bash
 python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
-# Web UI (:8080): pick a short program under "Imported Cycle Registry" (Play Next), then START
+# Web UI (:8081): pick a short program under "Imported Cycle Registry" (Play Next), then START
 ```
 
 2. **Monitor progress entity:**
@@ -375,7 +375,7 @@ data:
 
 ```bash
 python3 devtools/mqtt_mock_socket.py --mqtt-host <broker> --cycle-source path/to/washdata_export.json
-# Web UI (:8080): press START (or send ON to the Mock Washer Start switch)
+# Web UI (:8081): press START (or send ON to the Mock Washer Start switch)
 ```
 
 3. **Monitor Home Assistant events:**
@@ -690,7 +690,7 @@ cd /root/ha_washdata
 pip install paho-mqtt nicegui   # not in requirements-dev.txt
 
 python3 devtools/mqtt_mock_socket.py --source path/to/washdata_export.json
-# Open http://localhost:8080 and press Start (or press the plug's Start button in HA)
+# Open http://localhost:8081 and press Start (or press the plug's Start button in HA)
 ```
 
 The broker comes from `devtools/priv_secrets.py` (`MQTT_HOST`, `MQTT_PORT`,

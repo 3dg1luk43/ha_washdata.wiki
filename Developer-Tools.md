@@ -18,7 +18,7 @@ pip install paho-mqtt nicegui
 python3 devtools/mqtt_mock_socket.py --source path/to/washdata_export.json
 ```
 
-Open the web UI on `http://localhost:8080` (`--web-port` to change) and press **Start**,
+Open the web UI on `http://localhost:8081` (`--web-port` to change) and press **Start**,
 or press the plug's Start button in Home Assistant. `--list` shows the scenarios and plug
 reporting modes; `--dry-run` shows what a run would publish.
 See [https://github.com/3dg1luk43/ha_washdata/wiki/Testing#mock-socket-reference](https://github.com/3dg1luk43/ha_washdata/wiki/Testing#mock-socket-reference) for full documentation.

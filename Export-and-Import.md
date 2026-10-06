@@ -1,42 +1,80 @@
 # Export and Import
 
-WashData can back up a device, move one to another Home Assistant install, or transfer a single
-program between installs. Everything lives under **Advanced -> Diagnostics -> Export / Import**
-(admin only). Exports are always **per device** - one appliance per file.
+Back up a device, move it to another Home Assistant install, or copy a single program. Everything
+is under **Advanced > Diagnostics > Export / Import** and needs a Home Assistant administrator.
+One file holds one device.
 
----
+Exports are compact: about 2 MB for a large install.
 
-Everything lives under **Advanced → Diagnostics → Export / Import** (admin only). Exports are always **per device** - one appliance per file - and come at two levels of control.
+## Back up a device
 
-**Quick export everything** writes that device's complete store to JSON: every program, all three cycle lists, phase maps, groups, matcher tuning, ML models, lifetime totals and the raw settings. This is the backup to take before an experiment. **Advanced: replace all from JSON** is its mirror, and is destructive by design: it discards the target device's data and swaps in the file's. It is also the only path that carries lifetime totals and cycles recovered from imported power history.
+Press **Quick export everything**. The file holds all of the device's data: programs, every cycle
+with its power trace, phase maps, groups, settings, ML models and lifetime totals. Take one before
+an experiment.
 
-**Export (choose data)** and **Import from JSON** are the granular pair. Both open a tri-state tree of 13 categories:
+## Export only some data
 
-| Category | How finely you can pick |
-| :--- | :--- |
+Press **Export (choose data)** and tick what to include:
+
+| Category | Pick |
+|---|---|
 | **Profiles (programs)** | per program |
 | **Cycles (run history)** | per cycle, grouped by program |
-| **Reference cycles (imported)** | per cycle |
+| **Reference cycles (imported)** (from the store) | per cycle |
+| **Cycles found in imported power history** | per cycle |
 | **Custom phases**, **Profile groups** | on / off |
-| **Detection & matching settings**, **Matcher tuning**, **ML models** | on / off, appliance-type-specific |
+| **Detection & matching settings**, **ML models** | on / off |
 | **Feedback & review labels**, **Suggestions** | on / off |
 | **Maintenance log**, **History & change logs**, **Lifetime totals** | on / off |
 
-So moving one program and two of its cycles to another install, touching nothing else, is a supported operation. Importing adds three more choices:
+A program exported without its cycles still matches. Phase ranges travel with their program.
+**Detection & matching settings** here means the thresholds only, without Off Delay, Minimum Off
+Gap or other plug timing; Quick export carries every setting.
 
-- **How to combine** - **Merge (keep mine)** adds imported items without losing anything local, or **Replace selected** wipes and refills only the ticked categories.
-- **Where imported cycles go** - **Reference (shape only)** (the default) improves program matching but never affects your energy and usage statistics, or **Real history (counts in stats)** for genuinely moving an appliance to a new install.
-- **Name clashes**, decided per program - **Import as copy** (the default, so "Cotton 40" arrives as "Cotton 40 (imported)"), **Keep mine**, or **Overwrite**.
+## Import
 
-Importing an export taken from a *different appliance type* is allowed, but the appliance-specific categories and the real-history option are disabled: programs and cycles come in as reference data only.
+1. Press **Import from JSON**, load the file (or paste its JSON) and press **Analyze file**. Nothing
+   changes yet.
+2. Tick what to import.
+3. Choose:
+   - **How to combine**: **Merge (keep mine)** adds items and loses nothing, or **Replace
+     selected** wipes and refills only the ticked categories.
+   - **Where should imported cycles go?**: **Reference (shape only)** (default) helps matching
+     but never counts in your statistics. **Real history (counts in stats)** is for moving an
+     appliance to a new install.
+   - **Name clashes** (Merge only), per program: **Import as copy** (default, "Cotton 40" arrives
+     as "Cotton 40 (imported)"), **Keep mine** or **Overwrite**.
+4. Press **Import selected**.
 
-> 💡 **Tip:** Import also accepts an **HA diagnostics download** (Settings → Devices & Services → WashData → your device → **Download diagnostics**), so the file you would attach to a bug report doubles as a transfer file. Diagnostics redact entity ids and notification targets, so the power sensor, door/switch entities and notify settings are **not** restored from one - re-point those by hand afterwards.
+Good to know:
 
-Two limits worth knowing: **phase maps travel inside their program** rather than as a category of their own, and a *selective* export omits cycles recovered by **Import power history** (a full export keeps them).
+- An import never changes this device's power sensor, door sensor, switch or other linked
+  entities. Set those on the target device yourself.
+- A file from a **different appliance type** imports programs and cycles as reference data only.
+  Settings, ML models, power-history cycles and real history are greyed out.
+- **HA diagnostics files work too** (Settings > Devices & services > WashData > your device >
+  **Download diagnostics**), so the file you attach to a bug report doubles as a transfer file.
 
----
+## Undo an import
+
+Before a **Replace selected** import, an **Overwrite** of a program, or an `import_config` service
+call, WashData saves a restore point. **Undo last import** (administrators) then puts the device's
+programs, cycles and settings back as they were. Only the last import can be undone, and cycles
+recorded since then are lost.
+
+## Services
+
+Both are administrator-only.
+
+| Service | Does |
+|---|---|
+| `ha_washdata.export_config` | Writes the device's full export to `path`, or to `/config/ha_washdata_export_<entry_id>.json` if you give none. |
+| `ha_washdata.import_config` | Replaces the device's data with the file at `path`, like a full restore. Can be undone in the panel. |
+
+A `path` must be in a folder Home Assistant allows (`allowlist_external_dirs`). Avoid
+`/config/www`: files there are public.
 
 ## See also
 
-- [[Community-Store]] - sharing programs with other users instead of moving files by hand
-- [[Panel-Walkthrough]] - where the Export / Import card sits in the Diagnostics tab
+- [[Community-Store]]: share programs with other users instead of moving files.
+- [[Panel-Walkthrough]]: where the Diagnostics tab sits.

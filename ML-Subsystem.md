@@ -1,84 +1,77 @@
-# WashData ML subsystem (experimental, gated)
+# ML Subsystem (experimental, gated)
 
-Compact, **NumPy-only** models plus the runtime that trains and consumes them.
-No new dependencies (NumPy is already in `manifest.json`). Everything here is
-gated by flags in `const.py` and is inert until enabled, so the proven
-detection/matching/ETA code paths are unchanged by default.
+Optional NumPy-only models that sit next to the normal detection and matching code and never
+replace it. Everything is off by default; with it off, WashData behaves as if `ml/` did not exist.
+No dependency beyond NumPy, `ml/` included.
 
-## Feature flags (const.py)
+## Flags
 
-- `SHOW_ML_LAB` - show the ML Lab panel tab (shadow-mode comparison + review).
-- `ENABLE_ML_SUGGESTIONS` - surface ML-calibrated setting suggestions alongside
-  the classic ones (`MLSuggestionEngine`).
-- `ENABLE_ML_TRAINING` - allow the scheduled/manual on-device training loop.
-- `CONF_ENABLE_ML_MODELS` (per-device option) - opt-in gate (via
-  `ml_models_enabled(options)`) for feeding ML signals into runtime decisions;
-  default off so callers keep existing behavior. (No runtime consumer wires this
-  yet - the live ML paths below run under their own flags.)
+| Flag | Kind | Default | Effect |
+|---|---|---|---|
+| `SHOW_ML_LAB` | build flag in `const.py` | on | Panel ML insights and the ML Training tab. |
+| `ENABLE_ML_TRAINING` | build flag | on | Allows on-device training and the `trigger_ml_training` service. |
+| `ml_training_enabled` | device option ("Learn from this machine") | off | Daily training run at `ml_training_hour` (02:00). |
+| `enable_ml_models` | device option ("Apply smart models during a cycle"), read via `ml_models_enabled(options)` | off | Lets ML reach live decisions. |
+| `ENABLE_ML_END_GUARD`, `ENABLE_ML_REMAINING_TIME` | build flags | off | Keep two consumers off whatever the device option says. |
 
-## What ships here
+## Live consumers
 
-- `promoted_manifest.json` + `<name>_model.py` - the embedded **baseline** models
-  (the broad-corpus models trained offline in `/root/ml_washdata`). Each module
-  is self-contained and exposes `score()`, `predict()`, `FEATURE_COLUMNS`,
-  `THRESHOLD`, `MODEL_METRICS`. `<name>_feature_contract.json` documents the live
-  data each feature comes from; `<name>_parity.json` are golden feature→score
-  cases the tests assert against.
-- `feature_extraction.py` - NumPy-only runtime feature extractors
-  (`latest_end_event_features`, `live_match_features`, `quality_features`,
-  `profile_expectation`, energy integration) matching the models' `FEATURE_COLUMNS`.
-- `engine.py` - `resolve_scorer(capability, store)`, the single bridge that
-  returns a **classifier** scoring callable preferring an on-device trained spec
-  over the embedded baseline (`"on_device"` vs `"baseline"`); `resolve_regressor(
-  capability, store)` is its **regression** twin for `standardized_linear` heads
-  that have no shipped baseline (returns `(None, None)` until one is promoted),
-  plus `ml_models_enabled` (opt-in gate) and `available_models` (manifest provenance).
-- `trainer.py` - NumPy-only training for two spec kinds: logistic classifiers
-  (`fit_logistic`, `select_threshold`, `binary_metrics`, `auc`, `build_spec`/
-  `score_spec` - byte-compatible with the embedded `score()` math) and ridge
-  **regressors** (`fit_ridge`, `regression_metrics`, `build_regression_spec`/
-  `predict_value_spec` - standardized features + standardized target).
-- `training_task.py` - on-device orchestration: derives labels from the device's
-  own cycles (end events from trace geometry; quality from status + ML-Lab review
-  labels; live_match from match-ranking-history snapshots), synthesises
-  completion-fraction examples for the regression capabilities, trains, and
-  promotes a classifier only when its held-out AUC is within margin of the
-  baseline (a regressor only when its held-out MAE beats the naive elapsed/
-  expected projection).
-- `matching_tuner.py` - `tune_matching_config(cycles)`: NumPy-only, executor-safe
-  leave-one-out tuning of the matcher's bounded scoring weights (`corr_weight`,
-  `duration_weight`, `energy_weight`, `dtw_ensemble_w`) over the device's own
-  labelled cycles. Same promotion discipline as the models (gate on a held-out
-  split by a margin); it only ever changes the emphasis between shape/level/energy,
-  never structural matching behaviour.
+| Consumer | Model | Status |
+|---|---|---|
+| Projected energy | `total_energy` regressor | Live when `enable_ml_models` is on and a model is promoted; otherwise the envelope estimate in `progress.py`. |
+| Terminal-drop fast finish | none, pure statistics | Shorten-only: closes an anomalously early drop to 0 W on a familiar cycle. Dishwashers get it without the option once a program is committed. |
+| End guard | `end` classifier (shipped baseline) | Frozen off: in replays it prevented no early end and made washer ends about 5 min later. Defer-only, at most 30 min. |
+| Remaining-time blend | `remaining_time` regressor | Frozen off: worse than the standard estimate on 7 of 8 installs. |
 
-Models (all standardized-logistic; only models that beat their baseline are shipped):
-- `hybrid_curve_quality_model` - P(finished cycle is a problem).
-- `live_match_commit_model` - P(top-1 live program match is correct).
-- `cycle_end_detector_model` - P(a low-power event is the true end vs a pause).
+The panel's `ml_health` score uses the shipped `quality` baseline through `resolve_scorer` and is
+not gated on `enable_ml_models`. It is display only.
 
-(No regression baseline is shipped: the `remaining_time` and `total_energy`
-completion-fraction regressors did not beat the `expected_duration - elapsed`
-heuristic on the broad corpus, so they stay inert until on-device training
-promotes a per-device spec that beats that naive projection.)
+Removed in 0.5.8, with their stored state (storage v17): the early match commit and its
+`live_match` model (31% of early picks wrong), the quality gate (never fired where it could act),
+the matcher weight tuner (never improved a real install), on-device training of `end`, `quality`
+and `remaining_time`, and the ML-calibrated suggestions. Do not re-add one without a replay that
+beats what it replaced.
 
-## How trained models reach inference
+## Training and promotion
 
-`resolve_scorer(capability, store)` is used by the ML Lab shadow comparison
-(`ws_api._compute_ml_comparison`) and by `MLSuggestionEngine`. If the profile
-store holds an on-device spec for that capability (trained by `training_task` and
-persisted under `ml_model_versions`), it is used; otherwise the embedded baseline
-module is used. The shipped baseline is a broad-corpus model - per-user accuracy
-gains come from on-device training, not from replacing the baseline.
+- `training_task.py` cuts the device's own clean cycles at 15-90% elapsed and fits only
+  `total_energy` (ridge regression on standardized features, `trainer.fit_ridge`).
+- A model is promoted only when its held-out MAE beats the naive elapsed/expected estimate by
+  `ML_TRAINING_REGRESSION_MARGIN` (5%) **and** beats the model in use, on at least 5 held-out
+  cycles (30+ training rows).
+- Promoted specs live in the profile store (`ml_model_versions`). Training never touches the shipped
+  baseline files. `revert_ml_models` drops the promoted specs. A finished run fires
+  `ha_washdata_ml_training_complete`.
 
-## Regenerating the embedded baseline (offline lab only)
+## Inference
+
+All ML inference goes through `ml/engine.py`, so a trained model is actually used:
+
+- `resolve_scorer(capability, store)`: a classifier callable, the on-device spec if there is one,
+  else the embedded baseline (`end`, `quality`).
+- `resolve_regressor(capability, store)`: a regressor callable, `(None, None)` until one is promoted
+  (no regression baseline ships).
+
+Features come from `feature_extraction.py`. `trainer.py` holds the logistic scoring and the ridge
+fit.
+
+## Files and the lab contract
+
+- `promoted_manifest.json` + `cycle_end_detector_model.py`, `hybrid_curve_quality_model.py`: the
+  embedded baselines, trained offline in the `ml_washdata` lab and stored as base64 blobs. Each
+  exposes `score()`, `predict()`, `FEATURE_COLUMNS`, `THRESHOLD`, `MODEL_METRICS`.
+- `<name>_feature_contract.json`: the live data each feature comes from. `<name>_parity.json`:
+  golden feature-to-score cases.
+- Each model's `FEATURE_COLUMNS` and the standardized-logistic math are duplicated in the lab's
+  `wash_ml/*` and must stay byte-identical. `tests/test_ml_models.py` and
+  `tests/test_ml_feature_extraction.py` are the gate and must pass after any promotion.
+
+Regenerating a baseline (lab only):
 
 ```bash
-cd /root/ml_washdata
-./ml.sh experiment                       # retrain + verify the determinism gate
-python promote_to_integration.py --target <this directory>   # reads output/promoted/
+cd ml_washdata
+./ml.sh experiment                    # retrain + determinism check
+python promote_to_integration.py --target <path to custom_components/ha_washdata/ml>
 ```
 
-`promote_to_integration.py` refuses to copy any model whose encode/decode round
-trip is not deterministic. On-device training never touches these baseline files;
-it writes trained specs into the profile store instead.
+`promote_to_integration.py` refuses a model whose encode/decode round trip is not deterministic.

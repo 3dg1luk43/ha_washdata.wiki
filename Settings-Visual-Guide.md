@@ -1,227 +1,176 @@
+# Settings Visual Guide
 
-# ⚡ Visual Guide to Settings
+What the settings do and which way to turn them. Names are as shown in **Settings**, with the option
+key in `code`. Defaults depend on the Device Type; the panel shows your device's own. *Internal*
+settings appear in Advanced after ticking **Show internal settings**. Every field also has an (i)
+with a short explanation.
 
-This guide explains the key numerical parameters in **WashData** using visual graphs. Tuning these advanced settings allows the integration to adapt to any appliance's specific power behavior.
+Plug choice and reporting intervals: [[Smart-Plugs]]. Notification settings:
+[[Notifications-and-Events]].
 
-## Suggested Settings Workflow
+## Suggested settings workflow
 
-If you see `sensor.<name>_suggested_settings` (e.g. `sensor.washer_suggested_settings` or `sensor.laundry_sensor_suggested_settings`, where `<name>` is your device identifier) above `0`, WashData has actionable recommendations ready.
+WashData compares your recorded cycles with your settings and suggests changes. It never applies
+them on its own.
 
-To review them safely:
-1. Open the **WashData** panel (sidebar) and go to the **Settings** tab.
-2. Suggested values appear **inline** next to the relevant fields, each with a one-click **Use** (or an **Apply all** banner).
-3. Review each suggestion (hover the field for its explainer), apply the ones you want, and press **Save**.
-
-Suggestions are optional and are never applied automatically: you choose which to keep before saving.
-
-> **Removed in 0.5.8:** Smoothing Window (`smoothing_window`), End Repeat Count
-> (`end_repeat_count`), Profile Duration Tolerance (`profile_duration_tolerance`) and
-> Phase-aware time remaining (`enable_phase_matching`). Stored values are ignored.
+1. Run a few cycles. The Overview then shows "N tuning suggestions" (the **Suggested Settings
+   Available** sensor counts them too). **Run suggestion analysis** in Settings checks right away.
+2. In **Settings**, a suggested field has a pill with the new value and what it changes. **Show
+   only** lists just those fields.
+3. Press **Use** on the ones you want, then **Save Settings**. Or **Apply all**, which previews every
+   change, old to new, before saving.
+4. Unsure? Try the value in the **Playground** first (**Test on history**).
+5. **Revert changes** undoes the last save. You can stop suggesting a setting from its pill;
+   **Reset muted** brings it back.
 
 ---
 
-## 1. Signal Conditioning
+## Basic
 
-### `min_power`
+### Minimum Power (`min_power`)
 
-The absolute minimum power (Watts) considered "active".
-- Readings below this line are treated as **0 W** (Standby/Off).
-- It filters out the "phantom load" of smart plugs or standby LEDs.
+Readings below this count as 0 W. Raise it if the plug's idle draw or standby LEDs cause ghost
+starts; after 3 ghost cycles in 24 hours WashData suggests a higher value.
 
 ![Minimum Power](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_min_power.png)
 
----
+### Off Delay (`off_delay`)
 
-## 2. Cycle Detection Logic
+How long power must stay low before the cycle is finished; power coming back within it continues
+the cycle.
 
-### `min_power` vs `start_threshold_w` / `stop_threshold_w` (Hysteresis)
-
-By default, the system uses `min_power` for both starting and stopping.
-- However, you can configure split thresholds to prevent rapid toggling.
-- **Start Threshold (Green)**: Power must rise above this to become ACTIVE.
-- **Stop Threshold (Red)**: Power must fall below this to become IDLE.
-- **Gray Zone**: If power is in between, the state doesn't change (it keeps doing whatever it was doing).
-
-![Hysteresis](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_hysteresis.png)
-
-### `start_energy_threshold`
-
-Prevents false starts from brief power spikes (e.g., a pump check or accidental button press).
-- The appliance must consume a certain amount of **Energy (Wh)** (Power x Time) before the state changes to `RUNNING`.
-- A high-power spike that lasts a fraction of a second has very low energy and is ignored.
-
-![Start Energy Threshold](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_start_energy.png)
-
-### `off_delay`
-
-The most critical parameter for **Dishwashers** and machines with pauses.
-- It is the time the system waits *after* power drops to 0 before declaring the cycle **Finished**.
-- If power resumes within this window, the cycle continues (bridges the gap).
-- If the window expires, the cycle ends.
+- Raise it if cycles split at pauses (soaks; a dishwasher can sit quiet 20-60 min while drying).
+- Lower it if "finished" arrives long after the machine stopped.
 
 ![Off Delay](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_off_delay.png)
 
----
+### Device and energy
 
-## 3. Cycle Integrity & Maintenance
+| Setting | What it does |
+|---|---|
+| Device Type (`device_type`) | Sets the detection defaults. Change it only if the device was set up as the wrong type. |
+| Energy Meter Entity (`energy_sensor`) | Optional kWh/Wh counter; cycle energy is read from it when usable. |
+| Energy Price Entity / Static Energy Price | Price per kWh for cycle cost. The entity must be a price, not the plug's power or energy sensor. |
+| Time-Weighted Cost (`energy_price_dynamic`) | Charges each moment at the price at that time (needs a price entity). On by default. |
 
-### `completion_min_seconds`
+## Detection
 
-Filters out short, invalid cycles that might be caused by test runs or accidents.
-- If a cycle finishes (power drops to 0) but the total duration is less than this value, it is discarded as a "Ghost" cycle.
-- **Example**: Opening the door to add a sock might start a 1-minute "cycle", which we want to ignore.
+### Start Threshold / Stop Threshold (`start_threshold_w`, `stop_threshold_w`)
 
-![Completion Min Seconds](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_completion_min_seconds.png)
+A cycle starts when power rises above Start; the Off Delay countdown begins when it falls below Stop.
+In between, nothing changes. Stop must be below Start.
 
-### `min_off_gap`
+- Start too low: standby causes false starts. Too high: slow starts (cold fill) are missed.
+- Stop too high: low-power phases (rinse holds, anti-crease) start the countdown by mistake.
 
-Prevents a single cycle from being split into two if there is a short pause.
-- If two detection events happen close together (gap < `min_off_gap`), the system treats them as one continuous session.
-- Useful for machines with very long soak times or drying pauses.
+![Start and Stop Threshold](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_hysteresis.png)
+
+### Min Off Gap (`min_off_gap`)
+
+An off period shorter than this does not split a cycle. Raise it if soak pauses split a wash; keep it
+shorter than the gap between back-to-back loads, or they merge.
 
 ![Min Off Gap](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_min_off_gap.png)
 
+### Start Duration and Start Energy (internal)
 
-
----
-
-## 4. Sensor Protection & Logic
-
-### `no_update_active_timeout` (Watchdog)
-
-Failsafe for when your smart plug drops off the network.
-- If the integration stops receiving updates for this long *while the cycle is running*, it assumes something is wrong.
-- Default: **600s (10 minutes)** to allow for cloud/mesh network lag.
-- It will force-stop the cycle or flush the buffer to prevent a "Zombie Cycle" running forever.
-
-![Watchdog](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_watchdog.png)
-
----
-
-## 5. Advanced Profile Logic
-
-### `end_energy_threshold` (The Tail Check)
-
-Ensures a cycle doesn't end prematurely on a low-power "trickle".
-- Some machines spin down slowly or have an anti-crease mode that consumes small power (< min_power).
-- If the accumulated energy during the `off_delay` period exceeds this threshold, the system resets the timer, keeping the cycle alive.
-
-![End Energy](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_end_energy.png)
-
-### `profile_match_min_duration_ratio` / `max`
-
-Defines the acceptable "Length" of a cycle relative to the profile.
-- Even if the *shape* matches perfectly, the *duration* must be plausible.
-- **Defaults**: Min Ratio **0.10**, Max Ratio **1.8**.
-- **Example**: If profile is 60 mins:
-    - Min Ratio 0.10 (10%) = Cycle must be > 6 mins.
-    - Max Ratio 1.8 (180%) = Cycle must be < 108 mins.
-
-![Match Ratios](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_match_ratios.png)
-
-### `start_duration_threshold` (Debounce)
-
-A time-based filter complementing `start_energy_threshold`.
-- Even if power is high, it must stay high for this many seconds to be valid.
-- Prevents split-second "On/Off" toggles from starting a cycle.
+Power must stay above the Start Threshold for **Start Duration** (`start_duration_threshold`,
+default 5 s), and the appliance must use **Start Energy** (`start_energy_threshold`, Wh) before the
+cycle counts. Raise them if short spikes (a pump check, a button press) start cycles.
 
 ![Start Duration](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_start_duration.png)
 
----
+![Start Energy](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_start_energy.png)
 
-## 6. User Experience & Notifications
+### Min Cycle Duration (`completion_min_seconds`)
 
-### `notify_before_end_minutes`
+A cycle shorter than this (default 600 s) is saved as Interrupted and sends no finish notification.
+Lower it if a short real program shows as Interrupted.
 
-The "Almost Done" Alert.
-- Proactively notifies you when the estimated time remaining drops below this value.
-- Useful for getting ready to unload.
+![Min Cycle Duration](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_completion_min_seconds.png)
 
-![Pre-Complete Notify](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_notify_pre.png)
+### End Energy (`end_energy_threshold`)
 
-### `progress_reset_delay`
+Energy allowed during the Off Delay wait (default 0.05 Wh). If more is used, the cycle keeps going.
 
-The "Unloading Phase".
-- After a cycle finishes (Status: Completed), the progress stays at **100%**.
-- This timer holds that state (default **30 min / 1800 s**) to let you see "Completed" on dashboards before resetting to "Idle" (0%).
+- **Higher finishes sooner**: raise it if finished cycles keep waiting on a small trickle.
+- **Lower holds on longer**: lower it if cycles end during a tumble or drying tail.
 
-![Progress Reset](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_progress_reset.png)
+![End Energy](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_end_energy.png)
 
-### `anti_wrinkle_exit_power`
+### More detection settings
 
-Exit power for anti-wrinkle / anti-crease mode.
-- Power must fall **below** this threshold between tumble pulses for anti-wrinkle mode to stay active.
-- **Default: 0.8 W**, slightly above zero, so a momentary standby glitch does not break the anti-wrinkle sequence.
-- Raise it if your appliance has a slightly elevated standby draw during anti-crease cycles.
+| Setting | What it does, which way to turn it |
+|---|---|
+| Curve Pre-roll (`curve_preroll_seconds`) | Adds readings from failed start attempts to the front of a cycle, for machines that probe first (door lock, first fill). 300 s covers most; 0 = off. Learned durations drift for a while after you turn it on. |
+| Smart Termination Ratio (`smart_termination_duration_ratio`) | A recognised program may finish without the full Off Delay once it has run this fraction of its usual length. Lower it (e.g. 0.85) if run times vary; raise it if cycles end early. Empty = 0.98 (0.99 dishwashers). |
+| Power Off Threshold / Delay (`power_off_threshold_w`, `power_off_delay`) | After a cycle, power below the threshold for the delay sets the state to Off. Set it above the switched-off draw, below standby and the Stop Threshold. 0 = off. |
+| Sampling Interval (`sampling_interval`, internal) | Minimum time between processed readings. Set it to your plug's reporting interval or lower; higher only throws readings away. |
 
-### `auto_tune_noise_events_threshold`
+## Matching
 
-Self-Learning Trigger.
-- The system counts how many "Ghost Cycles" (too short to be real) happen in 24 hours.
-- If this count exceeds the threshold (e.g. 3), it assumes your `min_power` is too low (picking up noise) and suggests a new, higher threshold. The suggestion appears in the panel's Settings suggestions banner / per-field pill; it is not applied automatically and does not raise a persistent notification.
+Not shown for a Threshold Device.
 
-![Auto Tune](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_auto_tune.png)
+### Match Threshold (`profile_match_threshold`)
 
----
+The live match score (0-1, default 0.4) a cycle needs before Smart Termination or the anti-crease
+finish may end it early. It does not decide which program is shown or labelled. Raise it if weak
+matches end cycles too early; lower it if clearly recognised cycles still wait the full Off Delay.
 
-## 7. Timing & Performance
+### Min / Max Duration Ratio (internal)
 
-### `sampling_interval`
+A program is a candidate once the cycle has run **Min Duration Ratio**
+(`profile_match_min_duration_ratio`) times its usual length, until **Max Duration Ratio**
+(`profile_match_max_duration_ratio`) times it. Defaults **0.10** and **1.8**: a 60-minute program is
+a candidate from minute 6 to minute 108. Keep Max at 1.8 or higher, or long runs can lose the right
+program.
 
-Rate-limiting for sensor updates.
-- If your power sensor fires very frequently (e.g. every 100ms), this setting throttles processing.
-- **Low Value (e.g., 2s)**: More responsive detection but higher CPU usage.
-- **High Value (e.g., 30s)**: Lower CPU, acceptable for most smart plugs that poll every 30-60s.
+### Labels
 
-### `watchdog_interval`
+WashData labels a finished cycle when the match is clear. It asks you only when the two best
+programs were too close, or for a program's first 2 cycles.
 
-How often the background watchdog task runs its checks.
-- Default: **30s** - every 30 seconds, it checks if sensors are still updating and if timeouts have elapsed.
-- A smaller value catches issues faster but uses more resources.
+| Setting | What it does, which way to turn it |
+|---|---|
+| Auto-Label Confidence (`auto_label_confidence`) | How sure WashData must be to name a cycle without asking, e.g. with **Auto-label cycles**. Default 0.9. Raise it for fewer wrong labels, lower it to label more. |
+| Learning Confidence (`learning_confidence`, internal) | Lowest score at which a finished cycle is labelled (it also needs a clear lead over the runner-up). Below it the cycle stays unlabelled and is not queued for review. Default 0.6; keep it below Auto-Label Confidence. |
+| Unmatch Threshold (`profile_unmatch_threshold`, internal) | Below this live score the program guess is cleared. Keep it a little under the Match Threshold (default 0.35). |
+| Cycles that shape a program (`profile_evidence_sources`) | Which cycles shape program curves: your own, store downloads, imported history. Unticking deletes nothing. |
 
-### `profile_match_interval`
+## Timing & Watchdog
 
-How often (in seconds) to attempt profile matching during a running cycle.
-- **Low Value (e.g., 60s)**: Faster program detection but more CPU overhead.
-- **Default (300s = 5 minutes)**: A good balance for most scenarios.
+### No-Update Timeout (`no_update_active_timeout`, internal)
 
----
+If the plug sends nothing for this long during a cycle, WashData assumes it went offline and
+force-stops the cycle. The default 600 s allows for cloud or mesh delays.
 
-## 8. Profile Matching Thresholds
+![No-Update Timeout](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_watchdog.png)
 
-### `profile_match_threshold`
+### Progress Reset Delay (`progress_reset_delay`)
 
-The minimum **composite similarity score** (0.0–1.0) for a profile to be considered a match. This is *not* a raw DTW score - it is the final blended score from the whole matching pipeline: shape correlation + peak-relative MAE (Stage 2), DTW refinement (Stage 3), and duration/energy agreement (Stage 4). DTW is only one component.
-- **Higher Value (e.g., 0.6)**: Stricter matching, fewer false positives, but may miss valid runs if noisy.
-- **Lower Value (e.g., 0.3)**: More lenient, catches more matches but may have false positives.
-- **Default: 0.4**
+After a cycle, progress stays at 100% this long (default 30 min) before it resets, so dashboards
+show "finished" while you unload.
 
-### `profile_unmatch_threshold`
+![Progress Reset Delay](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_progress_reset.png)
 
-The score below which a *previously matched* profile is rejected mid-cycle.
-- This should be **lower** than `profile_match_threshold` to prevent "flickering" (rapid match/unmatch toggling).
-- **Example**: Match at 0.4, unmatch at 0.35 creates a small hysteresis band.
-- **Default: 0.35**
+**Auto Maintenance** (`auto_maintenance`, on by default) runs a nightly cleanup: it labels old
+cycles that now clearly match and rebuilds program curves. Cycles are always kept. The other timing
+and debug settings rarely need changing.
 
----
+## Dryers and dishwashers
 
-## 9. Learning & Feedback
+| Setting | What it does, which way to turn it |
+|---|---|
+| Enable Anti-Wrinkle Detection (`anti_wrinkle_enabled`) | Keeps a dryer's tumble pulses after the heat phase with the finished cycle instead of starting new cycles. |
+| Max Anti-Wrinkle Power / Max Duration | A pulse above this power (default 400 W) or longer than this (default 60 s) counts as a new cycle. Set the power just above your tumble pulses. |
+| Max Pulse Gap (`anti_wrinkle_idle_timeout`) | Longest quiet between pulses (default 120 s). Set it above your dryer's longest gap. |
+| Anti-Wrinkle Exit Power (`anti_wrinkle_exit_power`) | Power below this counts as quiet between pulses. The Stop Threshold is used when it is higher, so the default 0.8 W does nothing on most setups; raise it above the Stop Threshold only if your dryer's standby sits above it. |
+| Anti-Crease Finalize Ratio (`anti_crease_finalize_ratio`) | Share of the program's usual length before low-power tumbling counts as the anti-crease tail (default 0.98). Lower it (e.g. 0.75) on load-sensing dryers; keep washers at 0.98, or a wash can end halfway. |
+| Passive-Dry Quiet Release (`dishwasher_end_spike_quiet_release`) | After the expected length, how long a dishwasher must stay quiet (default 600 s) before WashData stops waiting for the final drain. Raise it if a late drain is missed. |
+| Door Opens Automatically At End (`door_opens_at_end`) | For dishwashers that open the door to dry: a door open for the **Door-Open End Dwell** (default 60 s) ends the cycle instead of pausing it. Needs a door sensor. |
+| Enable Delay-Start Detection (`delay_start_detect_enabled`) | Recognises an appliance waiting for a delayed start, so its standby draw is not taken for a cycle. |
 
-### `duration_tolerance`
+Unload reminders are on [[Notifications-and-Events]]; ML Training settings on [[ML-Subsystem]].
 
-Tolerance for time-remaining estimates during a running cycle.
-- This is **NOT** used for profile matching, only for learning feedback.
-- When the cycle ends, if the actual duration is within ±X% of the estimate, it's flagged as a "good match".
-- **Default: 0.10 (±10%)**
-
-### `learning_confidence`
-
-Minimum confidence to trigger a user verification request.
-- When a cycle ends, if the match confidence is **above** this threshold (but below `auto_label_confidence`), the finished cycle is flagged for review in the panel's Cycles queue so you can verify or correct the identified program. WashData does not raise a persistent notification for this.
-- **Default: 0.6 (60%)**
-
-### `auto_label_confidence`
-
-Confidence threshold for automatic labeling.
-- If a cycle completes with confidence **above** this value, the integration automatically assigns the matched profile name without asking.
-- **Default: 0.9 (90%)** - only highly confident matches are auto-labeled.
+Smoothing Window, End Repeat Count, Profile Duration Tolerance, Phase-aware time remaining and Power
+Traces Kept no longer exist; stored values are ignored.

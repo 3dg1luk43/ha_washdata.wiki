@@ -1,166 +1,161 @@
 # Panel Walkthrough
 
-A screenshot tour of the WashData panel, tab by tab. Everything here is reached from the **WashData**
-entry in the Home Assistant sidebar.
+A quick tour of the WashData panel (sidebar > **WashData**). The device bar at the top switches
+appliances; **+ Add device** adds one. Settings are explained on [[Settings-Visual-Guide]].
 
-For what each tab is *for* (rather than what it looks like), see the tab table in the
-[README](https://github.com/3dg1luk43/ha_washdata#the-washdata-panel).
+Tabs: **Overview**, **Cycles**, **Profiles**, **Settings**, **Playground**, **Store**, **Advanced**.
+Read-only users see the first three. The gear icon opens **Preferences**; admins also get **Logs**
+(the last 500 WashData log lines).
 
 ---
 
-<details>
-<summary><strong>Overview tab</strong></summary>
+## Overview
 
-**Device selector and live status**
+- **Status card**: state, power, progress, time remaining and the program's phases. "Paused
+  (Stalled)" means the machine halted on its standby draw, for example on an unbalanced load.
+- **Program**: Auto-detect, or pick the right one (picked while off, it applies to the next cycle).
+  While unsure, WashData shows e.g. "Uncertain: Cotton 40 or Synthetics 30 · ~45% sure".
+- **Pause / Resume / Force Stop** for the running cycle, and a **Live Power** chart with the
+  program's expected curve in orange.
+- **Attention cards** lead to cycles to review, suggestions, setting conflicts, or a standby draw
+  above the Stop Threshold.
+- **Device Setup** card: the next step for a new device. **Manual Recording**: press Start just
+  before a program starts and Stop when it ends, to save a clean reference cycle.
 
-The device bar at the top shows all configured appliances at a glance - state badge, pending suggestions count, and review queue. Clicking any card switches the active device without leaving the panel.
+## Cycles
 
-![Overview tab - dishwasher idle](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/overview_idle.png)
+### Cycle list
 
-The Overview tab shows the current state (Off / Running / Detecting), a live power reading, and the progress and time-remaining estimates once a cycle is matched. A single **Setup Card** guides your next step depending on how far along the device is (record your first program, browse the community store, widen coverage, or resolve tuning suggestions), and feedback attention cards surface finished cycles that need review - so you act without hunting through menus. **Manual Recording** lives here too - hit Start Recording before you run a new program to get a clean reference cycle.
+Every cycle with program, status, date, duration, energy, cost and confidence. Sort by column,
+filter by program or status (Completed, Interrupted, Force stopped, Unlabelled, Needs review,
+Imported). Hover the **Flags** icons for detail; a cost with a dotted underline is time-weighted.
 
-</details>
+**Auto-label cycles** names unlabelled cycles that clearly match. **Select** enables **Compare**,
+**Merge**, **Relabel** and **Delete**.
 
-<details>
-<summary><strong>Cycles tab</strong></summary>
+![Cycles list - multi-select actions](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycles_multiselect.png)
 
-**Cycle history list**
+### Cycle dialog
 
-Every completed cycle is listed with profile, status, date, duration, energy, cost, match confidence, and cycle-health score. Sortable columns; filter by profile name or status (completed / interrupted / unknown / needs review). A cost charged against a moving tariff is underlined; hover it to see the effective price per kWh the cycle worked out to.
+- **Inspect**: the trace over the program's expected curve, with anomalies (door opened, spikes,
+  dips) and restart gaps shaded and listed. For a cycle waiting for your confirmation it also draws
+  the "(suspected)" program and the "(runner-up)".
+- **Recorder history around the cycle** (Off / 5 / 10 / 30 / 60 min, default 10, per device): the
+  power sensor's own history before and after the cycle, in grey, so you see the idle draw before
+  the start. Display only (duration, energy and matching do not change); it needs the recorder to
+  still hold the data (10 days by default). **Curve Pre-roll** (Settings > Detection) instead stores
+  pre-start readings in the cycle and changes its duration.
 
-![Cycles tab - history list](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycles_list.png)
+![Cycle dialog - Inspect with anomaly shading](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycle_inspect.png)
 
-**Multi-select actions**
+- **Trim**: drag the red handles or type offsets to cut a late start or a long tail.
 
-Tick two or more cycles to reveal the bulk action bar: **Compare** overlays their power curves side by side, **Merge** fuses two mis-split runs into one, and **Delete** removes them permanently.
+![Cycle dialog - Trim](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycle_trim.png)
 
-![Cycles list - multi-select with Compare / Merge / Delete](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycles_multiselect.png)
+- **Split**: click to place split points or **Auto-detect** idle gaps; each part gets its own
+  program.
 
-**Inspect - power graph and anomaly report**
+![Cycle dialog - Split](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycle_split.png)
 
-Opening a cycle shows its power trace overlaid on the matched profile's envelope. Shaded regions highlight detected artifacts (door-open pauses, out-of-band spikes/dips). The anomaly list below the graph describes each event with its timestamp and duration so you can judge whether it was intentional (e.g. adding clothes mid-cycle) or a detection problem.
+- **Review**: correct the program, rate quality (Good / Bad / Unusable), add tags and notes, mark it
+  as a reference cycle, overlay other programs. A correct label is what teaches matching. A cycle
+  waiting for feedback offers **Confirm**, **Correct…** or **Ignore**.
 
-![Cycle modal - Inspect tab with artifact shading and anomaly list](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycle_inspect.png)
+![Cycle dialog - Review](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycle_review.png)
 
-**Trim - remove noise from cycle boundaries**
+### Maintenance
 
-Drag the red handles on the graph, or type exact offsets, to crop a late-detected start or an overrun tail. Everything outside the window is discarded when you hit **Apply Trim**.
+Log servicing and get reminded every N cycles; add your own tasks (every N cycles and/or N days) and
+log them done in one click. The **Maintenance due** binary sensor is on while a task is due. The
+cycle total only goes up; correct it here if needed.
 
-![Cycle modal - Trim tab](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycle_trim.png)
+## Profiles
 
-**Split - divide one run into separate cycles**
+- **Cards** show cycles, average duration and energy, and badges (poor fit, trending longer or
+  using more energy, still learning, and for store programs how many of your cycles they matched).
+- **Programs you have not created yet**: when recent unlabelled cycles look like one program, a
+  banner offers **Create profile** with one of them preselected.
+- **+ New Profile**, **+ New Group** (near-identical programs, e.g. same wash at another
+  temperature, so matching can tell them apart), **Rebuild Envelopes**. A device with no programs
+  gets **Browse community setups**.
+- **Phase Catalog** subtab: the named phases; add your own or reset an edited built-in.
 
-Click on the graph to place split points, or use **Auto-detect** to find idle gaps automatically. Each resulting segment gets its own profile dropdown so you can label wash and dry phases of a combo cycle separately.
+Open a profile:
 
-![Cycle modal - Split tab](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycle_split.png)
+- **Overview**: stats, fit, trend, **Share to store**.
+- **Phases**: map phases to minute ranges. The live phase uses them; outside them it is unknown.
 
-**Review - confirm, tag, and teach the model**
+![Profile dialog - Phases](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/profile_phases.png)
 
-Set the correct profile and a quality rating (Good / Bad), tick issue tags (Late start, Noise, Wrong profile, …), compare against alternative profiles side by side, and add free-text notes. Saved reviews feed the on-device ML model and refine future matching.
+- **Cleanup**: all labelled cycles overlaid; tick outliers, then **Unlabel** (kept in history) or
+  **Delete**.
 
-![Cycle modal - Review tab](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/cycle_review.png)
+![Profile dialog - Cleanup](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/profile_cleanup.png)
 
-</details>
+- **Manage**: rename, expected duration, rebuild envelope, delete.
 
-<details>
-<summary><strong>Profiles tab</strong></summary>
+![Profile dialog - Manage](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/profile_manage.png)
 
-**Profile library**
+## Settings
 
-All learned programs are shown as cards with cycle count, average duration, per-cycle energy, and accumulated total. A quality badge ("acceptable quality") appears once enough cycles have been labelled. A yellow banner calls out near-duplicate clusters and invites you to group them so the matcher can reliably pick between look-alike programs (same shape, different temperature or spin speed).
+- **Basic / Advanced**: Basic shows the essentials (name, type, power sensor, Minimum Power, Off
+  Delay, energy price, notifications, quiet hours); Advanced shows everything.
+- **Show internal settings** (Advanced) reveals low-level tuning such as sampling, watchdog and
+  match cadence. One with its own value, a conflict or a suggestion shows anyway; search always
+  finds it.
+- **Suggestions**: a pill on the field shows the value and what it changes. **Use** stages it, or
+  stop suggesting it. The banner has **Show only**, **Apply all** (previews every change, old to new,
+  before saving) and **Dismiss**.
+- Energy price and Time-Weighted Cost are under **Basic**. Notifications: see
+  [[Notifications-and-Events]].
+- **Save Settings** reloads the integration. **Revert changes** restores the previous save;
+  **Settings history** lists every change. Leaving with unsaved changes asks first.
 
-![Profiles tab - grouped and ungrouped profile cards](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/profiles_list.png)
+![Settings - Notifications section](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/settings_notifications.png)
 
-**Phases - visual phase-range editor**
+## Playground
 
-Open any profile and switch to the Phases tab to see every labelled cycle's average curve with coloured phase bands overlaid. Drag boundary values or type minute offsets to map Pre-Rinse, Wash, Rinse, Soak, Spin, Dry and other phases to time ranges. The live progress readout on the Overview tab uses these ranges to display the current phase name.
+Try settings on your own cycles; nothing changes on the device until you publish.
 
-![Profile modal - Phases tab with colour-coded phase bands](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/profile_phases.png)
+- **Simulate**: pick a cycle and press **Run**. The integration's own detector and matcher replay it
+  and show where it ends, the program, whether it would be auto-labelled, and notification markers.
+  Change a setting (or drag its line), then **Update simulation**; **Publish** saves a value.
+- **Test on history**: replay your newest cycles (up to 50); see how many were detected and matched
+  correctly. Click a row to load it.
+- **Optimize**: pick a setting and a goal (match accuracy, end delay, early ends, splits, ...). It
+  never recommends a value that ends more cycles early, splits more or misses cycles, and says
+  "keep the current value" when nothing is better. **Apply best** stages the winner.
 
-**Cleanup - spot and remove outlier cycles**
+Results are a little optimistic: these cycles also built the programs.
 
-The Cleanup tab overlays every labelled cycle as a spaghetti graph. Hover a row in the table to highlight that cycle's curve; tick the checkbox to select it; hit **Delete selected** to remove outliers that are pulling the profile envelope out of shape. Scroll position is preserved while you tick boxes.
+## Store
 
-![Profile modal - Cleanup tab with spaghetti graph and cycle checklist](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/profile_cleanup.png)
+Shown when online features are on (Preferences > Online & Community). Search appliances, import
+shared reference cycles, or **Download this setup** for your model. See [[Community-Store]].
 
-**Manage - rename, retune, delete**
+## Advanced
 
-Set the expected duration (used for time-remaining estimates before the cycle completes its first 50%), rebuild the envelope after cleanup, or delete the profile entirely.
+- **Diagnostics**: storage stats, **Process History** (re-run matching, refresh suggestions, recost
+  cycles), **Clear Debug Traces**, **Wipe All Data**.
+- **Export / Import**: export everything or chosen data; import picks what to take. **Undo last
+  import** (admins) restores what the last import replaced. See [[Export-and-Import]].
+- **Import power history**: recover cycles from before WashData, from a file or the recorder.
+- **ML Training**: status, the two switches, schedule, **Train now**, **Reset to built-in models**.
+  It trains only the projected-energy model. See [[ML-Subsystem]].
 
-![Profile modal - Manage tab](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/profile_manage.png)
+## Preferences (gear icon)
 
-</details>
-
-<details>
-<summary><strong>Settings tab</strong></summary>
-
-**Basic section - core identity**
-
-Device name, device type (sets detection defaults), power sensor entity, minimum power threshold, off delay, and HA device grouping. Inline suggestion chips appear when WashData's analysis finds a better value from your cycle history - click **Use** to accept or ignore them individually, or **Apply all** in the banner.
-
-![Settings - Basic section with inline ML and classic suggestions](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/settings_basic.png)
-
-**Notifications section - push alerts and automations**
-
-Configure push targets for cycle-start, finish, and live-progress events using a filterable entity picker (type to narrow the list). The **Automations** section links to the HA automations that already reference this device and lets you create new ones from a blank or prefilled template. Pre-end alert timing, live-update interval, and overrun threshold live here too. The **Energy** group is here as well: the optional energy-meter entity, your electricity price (a live price entity or a fixed figure), **Time-Weighted Cost**, and the peak-rate tip.
-
-![Settings - Notifications section with pill pickers and automation links](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/settings_notifications.png)
-
-**Log drawer**
-
-The log panel slides in from the right edge of any Settings view. It streams the last 500 WashData log lines, filterable by level (Info / Warning / Error). Drag the left edge of the drawer to resize it; the width and open/closed state persist across page refreshes.
-
-![Settings with the Logs side drawer open and resizable](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/settings_logs.png)
-
-</details>
-
-<details>
-<summary><strong>ML Training tab</strong></summary>
-
-**Status, settings, and learned models**
-
-The ML Training tab is the single home for all on-device learning. The **Status** card shows whether models are personalized to your machine or still using the shipped baselines, with a data-readiness progress bar and last-trained timestamp. The **Settings** section has two independent toggles: one that applies models during a live cycle, and one that lets WashData retrain overnight. **What WashData has learned** lists each capability (cycle-end detection, energy estimate) with a plain-language fit chip (Strong fit / Improving / …) and a colour bar so you can see quality at a glance without reading numbers.
-
-The **Program-matching fine-tuning** table shows whether per-device matching weights (shape vs duration vs energy) have diverged from the shipped defaults after tuning against your labelled history.
-
-![ML Training tab - personalized status, model quality bars, matching tuning table](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/ml_training.png)
-
-</details>
-
-<details>
-<summary><strong>Advanced tab</strong></summary>
-
-**My Preferences**
-
-Per-HA-account display options: default landing tab, cycle date format (relative or absolute), whether to show the expected-curve overlay on the power graph, and the live match debug card visibility.
-
-![Advanced - My Preferences subtab](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/advanced_preferences.png)
-
-**Diagnostics**
-
-Storage stats (cycle count, profile count, file size), and three maintenance actions: **Process History** re-runs matching and ML retraining on all stored cycles after a batch of reviews; **Clear Debug Traces** frees space; **Wipe All Data** is the nuclear option. The **Export / Import** card backs up or transfers this device's data, either wholesale or a single program at a time - see [[Export-and-Import]]. A separate **Import power history** card recovers past cycles by replaying a raw power-sensor history from before WashData was installed.
-
-![Advanced - Diagnostics subtab with storage stats, maintenance actions, and export/import](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/advanced_diagnostics.png)
-
-**Panel Settings**
-
-Admin-level defaults: which tab opens by default for all users, and which tabs (Cycles, Profiles, Settings) are hidden from non-admin users.
-
-![Advanced - Panel Settings subtab](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/advanced_panel_settings.png)
-
-**Access Control**
-
-Per-user RBAC. Enable per-user control, set the fallback level for unlisted users (View / Edit / None), and override per device for each HA account. Administrators always have full access and can manage everyone's permissions from this screen.
-
-![Advanced - Access Control subtab with per-user, per-device permission dropdowns](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/advanced_access_control.png)
-
-</details>
+- **My Preferences** (your account): default tab, date format, language, font size, chart overlays,
+  Live Match Debug card.
+- **Panel Settings** (admins): default tab and tabs hidden from non-admins.
+- **Access Control** (admins): None / Read / Edit / Full per user and device. Off by default.
+- **Online & Community** (admins): online features, GitHub connection, store preferences.
 
 ---
 
 ## See also
 
-- [[Settings-Visual-Guide]] - what each detection and matching setting actually does
-- [[Notifications-and-Events]] - notification options, cycle events, automation templates
-- [[Export-and-Import]] - backing up and transferring a device
-- [[Community-Store]] - adopting and sharing appliance setups
+- [[Settings-Visual-Guide]]: what each setting does
+- [[Notifications-and-Events]]: notifications, events, automations
+- [[Export-and-Import]]: backing up and moving a device
+- [[Community-Store]]: adopting and sharing setups

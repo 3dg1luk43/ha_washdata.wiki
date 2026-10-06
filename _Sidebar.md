@@ -1,35 +1,28 @@
 **[Home](Home)**
 
----
-
-**User Docs**
-- [[Notifications-and-Events]]
-- [[Settings-Visual-Guide]]
+**Get started**
+- [README](https://github.com/3dg1luk43/ha_washdata#readme)
+- [[Smart-Plugs]]
+- [[FAQ]]
 - [[Panel-Walkthrough]]
+
+**Use it**
+- [[Settings-Visual-Guide]]
+- [[Notifications-and-Events]]
 - [[Community-Store]]
 - [[Export-and-Import]]
 - [[Community-Projects]]
 
----
-
-**Reference**
+**Internals**
 - [[Implementation-Details]]
-- [WebSocket API](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/WS_API.md)
 - [[ML-Subsystem]]
-
----
-
-**Development**
+- [WebSocket API](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/WS_API.md)
 - [[Testing]]
 - [[Developer-Tools]]
 
----
-
-**Repository**
-- [README](https://github.com/3dg1luk43/ha_washdata#readme)
+**Project**
 - [Changelog](https://github.com/3dg1luk43/ha_washdata/blob/main/CHANGELOG.md)
-- [Roadmap](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/plans/ROADMAP.md)
-- [CONTRIBUTING](https://github.com/3dg1luk43/ha_washdata/blob/main/CONTRIBUTING.md)
-- [SECURITY](https://github.com/3dg1luk43/ha_washdata/blob/main/SECURITY.md)
 - [Releases](https://github.com/3dg1luk43/ha_washdata/releases)
 - [Issues](https://github.com/3dg1luk43/ha_washdata/issues)
+- [Contributing](https://github.com/3dg1luk43/ha_washdata/blob/main/CONTRIBUTING.md)
+- [Security](https://github.com/3dg1luk43/ha_washdata/blob/main/SECURITY.md)

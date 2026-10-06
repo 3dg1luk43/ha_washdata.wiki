@@ -1,466 +1,302 @@
-# WashData Notifications, Events & Attributes
+# Notifications and Events
 
-WashData can tell you about a cycle in two ways. You can use either, or both. This guide
-explains what each does, how the notifications behave over the life of a cycle, and how
-to build your own automations on top.
+WashData can push to your phone itself, and it fires events and exposes entities for your own
+automations. Settings are in the panel under **Settings > Notifications**; the unload reminder is
+under **Settings > Triggers & Door**.
 
-> TL;DR
-> - Want a ready-made push to your phone? Fill in the **per-event notification targets**.
-> - Want full control (custom sound/channel, conditions, TTS, only certain events,
->   lights, ...)? Build a normal **Home Assistant automation** triggered by WashData's
->   cycle events. The panel's **Notifications → Automations** section finds and creates
->   them for you. (This replaces the old built-in "custom actions" editor.)
-
-All of these are configured in the **WashData panel** (sidebar) under
-**Settings -> Notifications**. The Home Assistant **Configure** dialog now only holds
-the core setup fields (device type, power sensor, minimum power); everything else -
-including notifications - lives in the panel.
+![Notification settings](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/settings_notifications.png)
 
 ---
 
-## The two ways to send notifications
+## Two ways to get notified
 
-For every notification it produces, WashData runs the **per-event notification targets**
-(below), and independently emits **bus events** (`notify_fire_events`, default on) that
-your own automations can trigger on. Use whichever suits you; they are independent.
+### 1. Notification targets (quick)
 
-### 1. Per-event notification targets (the simple path)
+Add notify targets to three lists:
 
-Three separate target lists, one per kind of notification:
-
-| Option | Sends on |
+| List | Receives |
 | --- | --- |
-| **Cycle Start - Notification Targets** (`notify_start_services`) | cycle start |
-| **Cycle Finish - Notification Targets** (`notify_finish_services`) | cycle finished, the pre-end **reminder**, and the **laundry-waiting** nag |
-| **Live Progress - Notification Targets** (`notify_live_services`) | recurring live progress updates (mobile companion app only) |
+| **Start Services** | the start notification |
+| **Finish Services** | finished, the Pre-End Alert, the unload reminder, milestones |
+| **Live Progress Services** | live progress updates (mobile app targets only) |
 
-Key behaviours:
+- An empty list means that notification is not sent (no sidebar fallback). For "only when
+  finished", fill in Finish Services only.
+- Notify services (`notify.mobile_app_pixel`) and notify entities (for example from `telegram_bot`) both
+  work. Notify entities get title and message only.
 
-- **Leave a list empty to skip that kind entirely.** This is how you send "only when
-  finished": put a target in the finish list and leave start and live empty.
-- The **finish list** also receives the pre-end reminder and the laundry-waiting nag,
-  because those are "your cycle is (almost) done" messages.
-- The **live list is mobile-only**: non-`mobile_app` targets are skipped for live
-  updates, because progress bars and countdown timers are a companion-app feature.
-- Each list accepts both **notify services** (e.g. `notify.mobile_app_pixel`) and
-  **notify entities** (e.g. those exposed by `telegram_bot`). Notify entities are
-  delivered through the universal `notify.send_message` action automatically.
+### 2. Automations (full control)
 
-An empty list therefore disables that kind of notification entirely: WashData does not
-dispatch it and does not fall back to a persistent notification for it. (The
-sidebar **bell** is used only for interactive/system prompts such as the pause-timer
-control, not as a fallback for an empty per-event list.)
+For custom sounds, TTS, lights or conditions, build a Home Assistant automation.
+**Settings > Notifications > Automations** lists this device's automations; **From template**
+creates one with a cycle started or finished trigger for this device already filled in.
 
-### 2. Automations (the powerful path)
-
-For anything beyond a plain push - a custom sound or Android channel, TTS, conditions,
-only certain events, driving lights, and so on - build a normal Home Assistant
-**automation** triggered by the events WashData fires on the bus. This does everything
-the old built-in "custom actions" editor did, natively, so you get the full automation
-editor, conditions, and templating. Keep **Fire Automation Events** (`notify_fire_events`,
-default on) enabled so the events are emitted.
-
-**Find and create them from the panel.** Open **WashData → Settings → Notifications →
-Automations**. It lists the automations that already reference this device (each
-deep-links to the automation editor) and gives you a **New Automation** button: a blank
-one, or one prefilled with a *cycle started* or *cycle finished* trigger for this device.
-
-**How to configure them - using WashData's variables.** Inside an automation you read
-WashData's values from the trigger's **event data**. WashData fires
-`ha_washdata_cycle_started` and `ha_washdata_cycle_ended` (see
-[Events reference](#events-reference) for the full payloads). Example - notify with the
-program, duration and cost when a cycle finishes:
+**Simple "is it done":** use `binary_sensor.<device>_running`. It stays on through soaks, pauses
+and the end wait, and turns off once at the end (a short false start can flip it too; the next
+example skips those).
 
 ```yaml
-automation:
-  - alias: "Notify when the washer finishes"
-    trigger:
-      - platform: event
-        event_type: ha_washdata_cycle_ended
-        # Optional: pin to one device. Omit event_data to match any WashData device.
-        event_data:
-          entry_id: <your device's entry_id>
-    action:
-      - service: notify.mobile_app_pixel
-        data:
-          title: "{{ trigger.event.data.device_name }} finished"
-          message: >-
-            {{ trigger.event.data.program }} took
-            {{ (trigger.event.data.duration / 60) | round(0) }} min, used
-            {{ trigger.event.data.cycle_data.energy_wh | round(0) }} Wh
-            ({{ trigger.event.data.cycle_data.cost }} in energy).
-          data:
-            channel: Laundry Done
+alias: Washer done
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.washing_machine_running
+    from: "on"
+    to: "off"
+actions:
+  - action: notify.mobile_app_pixel
+    data:
+      message: "The washing machine is done."
 ```
 
-The variables you can template against come from `trigger.event.data`:
+**With cycle details:** trigger on `ha_washdata_cycle_ended` and read `trigger.event.data`
+([fields](#events-reference)). The condition skips false starts.
 
-| In an automation | Meaning |
-| --- | --- |
-| `{{ trigger.event.data.device_name }}` | The device title you configured |
-| `{{ trigger.event.data.program }}` | Matched profile name (`"unknown"` if none matched) |
-| `{{ trigger.event.data.label_applied }}` | `true` when the cycle was stored under `program` (a confident match, or a program you picked); `false` when `program` is only the best guess, shown for display (ended event) |
-| `{{ trigger.event.data.match_margin }}` | How far the winning program scored ahead of the runner-up, 0-1 (`1.0` when it was the only candidate, `null` when nothing matched). Below about `0.08` the cycle is not labelled (ended event) |
-| `{{ trigger.event.data.duration }}` | Cycle length **in seconds** (divide by 60 for minutes) |
-| `{{ trigger.event.data.start_time }}` / `.end_time` | ISO timestamps (ended event) |
-| `{{ trigger.event.data.cycle_data.energy_wh }}` | Energy used, watt-hours (ended event) |
-| `{{ trigger.event.data.cycle_data.cost }}` | Energy cost, your HA currency (ended event, if a price is set) |
-| `{{ trigger.event.data.cycle_data.energy_price_mode }}` | `dynamic` (charged at the price in force through the cycle) or `fixed` (one price frozen at the end) |
-| `{{ trigger.event.data.cycle_data.max_power }}` / `.status` | Peak watts / `completed`\|`interrupted`\|`force_stopped` |
+```yaml
+alias: Washer done (details)
+triggers:
+  - trigger: event
+    event_type: ha_washdata_cycle_ended
+    event_data:
+      entry_id: 01KR1WGJYHJBTT5MEGS0VRXC4D   # optional: only this device
+conditions:
+  - "{{ trigger.event.data.cycle_data.status != 'interrupted' }}"
+actions:
+  - action: notify.mobile_app_pixel
+    data:
+      title: "{{ trigger.event.data.device_name }} finished"
+      message: >-
+        {{ trigger.event.data.program }}:
+        {{ (trigger.event.data.duration / 60) | round(0) }} min,
+        {{ (trigger.event.data.cycle_data.energy_wh / 1000) | round(2) }} kWh
+```
 
-> **These `{{ trigger.event.data.* }}` templates are for automations.** The short
-> `{device}` / `{duration}` **[message placeholders](#message-placeholders)** below are a
-> different mechanism - they only substitute inside the built-in message templates in the
-> Notifications settings, not inside automations.
+Events need **Fire HA Events for Notifications** on (the default).
 
-> **Migrating from the old custom actions.** If you configured actions in a previous
-> version, they keep firing, and the **Automations** section shows a *legacy custom
-> actions* notice with a one-click **Convert to automation** (it creates an automation
-> prefilled with both cycle triggers plus your original action steps) and a **Remove**
-> button. Any `{device}` / `{duration}`-style placeholders inside those actions are not
-> templated in an automation - after converting, replace them with the
-> `{{ trigger.event.data.* }}` forms shown above.
+> **Old custom actions** from the removed actions editor still fire. The Automations section offers
+> **Convert to automation** or **Remove**; after converting, replace `{device}`-style placeholders
+> with `{{ trigger.event.data.* }}`.
 
 ---
 
-## The notification lifecycle
+## What WashData sends, and when
 
-When you configure push targets, the start / reminder / finished notifications form a
-**single thread**: they share one per-device `tag`, so each new one **replaces** the
-previous on your phone instead of stacking up.
+| Notification | When | Sent to | Held in quiet hours |
+| --- | --- | --- | --- |
+| Start | A cycle is confirmed running (plus the peak-rate tip). | Start | no |
+| Live progress | Every Live Update Interval during the cycle. Until a program is recognised: one "No profile matched yet". | Live | no |
+| Pre-End Alert | Once, when time remaining drops below the set minutes and the match is clear. | Finish | yes |
+| Finished | The cycle ends completed or force-stopped. | Finish | yes |
+| Unload reminder | Unload Nag Delay after the end, while the load is still inside (`clean`). | Finish | yes |
+| Milestone | The lifetime cycle count reaches a milestone. | Finish | yes |
+| Cycle timer | Set minutes into the cycle. | Start + Finish (HA sidebar if both empty) | no |
 
-Live progress updates carry their own tag, because on iOS a Live Activity is a separate
-surface from the notification and can only be ended by clearing *its* tag. WashData
-handles the handover for you, so you still see one card at a time:
+**No finish notification for a false start.** An interrupted cycle (too short, cancelled, or a
+dishwasher unplugged mid-cycle) gets no finished notification and no unload reminder, and its start
+card is cleared. `ha_washdata_cycle_ended` still fires with `status: interrupted`. A force-stopped
+cycle does notify; `{status}` tells them apart.
 
-```
-Cycle start  ->  Live progress starts (the start card is cleared)
-             ->  Reminder (once, X min before end, makes a sound)
-             ->  Finished  ->  the Live Activity is ended
-```
+**One card per appliance.** Start, Pre-End Alert and finished replace each other. Live progress
+(the iOS Live Activity) replaces the start card and ends just after the finished notification
+arrives.
 
-- The **finished** notification is delivered first, and only then is the Live Activity
-  ended - so the lock screen is never briefly empty.
-- The **laundry-waiting nag** ("still inside") is a *separate* card with its own tag,
-  because it can fire up to an hour after the finished alert.
-- With **no** push target configured, the whole thread collapses into a single
-  persistent-notification card (it no longer accumulates one card per cycle).
+### Phone details
+
+- **Silent Live Updates** (iOS, on by default): refreshes update the Lock Screen without a sound.
+  The first update, start and finish still alert.
+- **Tap:** opens the WashData panel on that appliance. **Notification Tap Target** takes a dashboard
+  path or URL instead, or `none`.
+- **Deep link:** `/ha-washdata?device=Dryer` opens the panel on one appliance, also from a
+  dashboard button or bookmark. Case, spaces and accents are ignored (`trockner-kuche` finds
+  "Trockner Küche"); the config entry id also works and survives a rename.
+- **Notification Icon:** for example `mdi:washing-machine`. Android shows it in the status bar, iOS
+  in place of the app icon (companion app 2026.8 or newer). Sent only to `mobile_app` targets, not
+  to notify groups.
+- **Notification Colour:** a hex colour per appliance, for example `#03A9F4`. iOS fills the circle
+  behind the icon and colours the Live Activity bar; many Android phones (Samsung especially)
+  ignore it.
+- **Android channels:** the app fixes a channel's sound when it is first used; send one
+  notification, then adjust the channel in the app. The finish channel also carries the Pre-End
+  Alert, unload reminder and milestones.
 
 ---
 
-## Every notification option
+## Settings
 
-| Option | Key | What it does |
+Messages: see [placeholders](#message-placeholders). Icon, colour, tap target and channels: see
+[Phone details](#phone-details).
+
+| Setting | Default | What it does |
 | --- | --- | --- |
-| Delay Until People Home | `notify_people` | People entities used for presence gating. |
-| Delay Until Someone Home | `notify_only_when_home` | Hold notifications until a listed person is home; the latest live update is kept and the rest coalesced. |
-| Fire Automation Events | `notify_fire_events` | Emit bus events for automations (default on). |
-| Cycle Start Targets | `notify_start_services` | Where to send the start notification. |
-| Cycle Finish Targets | `notify_finish_services` | Where to send finished + reminder + laundry nag. |
-| Live Progress Targets | `notify_live_services` | Mobile targets for recurring progress updates. |
-| Pre-completion (minutes before end) | `notify_before_end_minutes` | Minutes before the estimated end to fire the one-time reminder. `0` disables it. |
-| Live Update Interval (seconds) | `notify_live_interval_seconds` | How often live updates are sent (min 30s). |
-| Live Update Overrun Allowance (%) | `notify_live_overrun_percent` | Extra live updates allowed for cycles that run long. |
-| Chronometer Countdown Timer | `notify_live_chronometer` | Each live update carries a ticking countdown to the estimated finish (Android only). |
-| Auto-dismiss After (seconds) | `notify_timeout_seconds` | Auto-dismiss notifications after N seconds. `0` = never (default). |
-| Notification Channel (status/live/reminder) | `notify_channel` | Android channel for start/live/reminder. Empty = app default. |
-| Finished Notification Channel | `notify_finish_channel` | Distinct Android channel for finished + reminder + laundry nag. Empty = reuse the channel above. |
-| Notification Title | `notify_title` | Title template. |
-| Notification Icon | `notify_icon` | Icon (e.g. `mdi:washing-machine`). Empty = none. |
-| Start / Finish / Live Update / Reminder Message | `notify_*_message` | Message templates (see placeholders). |
-| Energy Price - Entity / Static | `energy_price_entity` / `energy_price_static` | Enables the `{cost}` placeholder in the finish message. |
-| Time-Weighted Cost | `energy_price_dynamic` | On by default. With a price **entity**, charges each cycle at the price in force at every moment it ran instead of the single price current when it finished. No effect on a static price. See [Time-weighted cost](#time-weighted-cost). |
-| Quiet Hours Start / End (hour) | `notify_quiet_start_hour` / `notify_quiet_end_hour` | Do-not-disturb window (0-23; unset or equal = off). Finish-type notifications are held and delivered when it ends. See [Quiet hours](#quiet-hours). |
-| Peak-Rate Threshold / Message | `peak_rate_threshold` / `peak_rate_message` | Append an advisory tip to the start notification when the current price is at or above the threshold. See [Peak-rate tip on start](#peak-rate-tip-on-start). |
-| Cycle Milestones / Message | `notify_milestones` / `notify_milestone_message` | Celebrate lifetime cycle-count milestones. See [Cycle milestones](#cycle-milestones). |
+| Notify Only When Home + People | off | Hold notifications until one of the people is home; only the newest live update is kept. |
+| Fire HA Events for Notifications | on | Fire the cycle started, ended and stalled events. |
+| Pre-End Alert | 0 (off) | Minutes before the estimated end for the one-time alert. |
+| Live Update Interval | 300 s | How often live progress refreshes (minimum 30 s). |
+| Live Overrun % Before Alert | 20 % | Extra live updates allowed when a cycle runs long; then they stop until the finish. |
+| Use Live Chronometer | off | Android: ticking countdown in the live notification. |
+| Keep Live Notification On Tap | off | Android: a tap does not dismiss it. |
+| Auto-Dismiss After | 0 | Seconds until a notification disappears; 0 keeps it. |
+| Cycle Timers | none | Notifications at set minutes into a cycle ("add softener"). With Auto-pause the cycle pauses and the notification gets a Resume button. |
+| Quiet Hours, Milestones, Peak-Rate | off / 50, 100, 500, 1000 / off | See [below](#quiet-hours-presence-milestones-peak-rate-tip). |
+| Unload Nag Delay | 60 min | Minutes after the end before the unload reminder; 0 turns it off. |
+| Repeat Until Unloaded | off | Resend it every Unload Nag Delay until unloaded (at most 48 times), with a "Stop reminding" button on phones. |
 
-### A note on Android channels
+### Unload reminder without a door sensor
 
-A notification channel's **sound and importance** are set by the Android companion app
-the first time that channel name is used, and cannot be changed from the payload later.
-WashData only sets the channel **name**. So: create the channel by sending one
-notification to it, then adjust its sound/importance in the companion app's notification
-settings. The reminder is routed to the finished channel (while still sharing the
-lifecycle tag) so it stays audible even if your status channel is silenced.
+The unload reminder and the `clean` state need to know when the load is out. Pick one:
 
-### Message placeholders
+- **Door Sensor Entity** (Triggers & Door > Door & Pause): opening the door confirms it.
+- **Unload Confirmation Entity:** any state change counts (a Zigbee or NFC button, `input_button`,
+  motion sensor, scene), except to off or unavailable. A value re-sent on reconnect is ignored.
+- **Confirm Unload Manually:** press `button.<device>_mark_unloaded` or call the service below. The
+  button is available only in `clean`, so pressing it at other times does nothing.
 
-| Placeholder | Available in |
-| --- | --- |
-| `{device}` | all messages and the title |
-| `{program}` | start, live, reminder |
-| `{minutes}` | live, reminder |
-| `{duration}` | finish, laundry nag |
-| `{energy_kwh}`, `{cost}` | finish (cost needs an energy price configured; time-weighted when the tariff moved during the cycle) |
-| `{time_finished}` | finish (the clock time, `HH:MM`, the cycle ended) |
-| `{vs_typical}` | finish (e.g. `12% longer than usual` vs the profile median; empty when unknown) |
-| `{cycle_count}` | finish (the appliance's lifetime completed-cycle count) |
-| `{status}` | finish (`completed` or `force_stopped`; an `interrupted` cycle, such as a false start or a cancelled program, sends no finish message and does not enter the Clean state) |
-| `{price}` | the peak-rate start tip (see [Peak-rate tip on start](#peak-rate-tip-on-start)) |
-
-### A note on language
-
-Notification text is composed by WashData in Python, so any wording it generates
-(the default start/finish/timer message templates and the peak-rate start tip)
-follows the **server/instance language** set under
-**Settings > System > General** - not each individual user's profile language. This is a
-Home Assistant platform limitation: integrations are not told which user a notification is
-for, so there is no per-user language to translate into. (Config and options dialogs *are*
-translated per user, because the frontend resolves those.)
-
-You have two ways to get notifications in the language you want:
-
-- **Edit the templates.** `notify_title` and the `notify_*_message` options are free text -
-  write them in any language; the `{device}`, `{program}`, `{minutes}`, `{duration}`,
-  `{energy_kwh}`, and `{cost}` placeholders work regardless of language.
-- **Use the automation events (recommended for multi-user / multi-language setups).** The
-  bus events below carry language-neutral data (device name, program, durations,
-  timestamps), so you can build the notification text yourself in your automation - in
-  whatever language each recipient prefers - and send it with your own `notify` action.
-
-### Companion-app data payload keys
-
-When sending to a `mobile_app` target, WashData forwards these keys in the
-notification `data` (useful if you replicate the behaviour in your own action):
-
-- Common: `tag`, `timeout`, `channel`, `priority`
-- Live only: `progress`, `progress_max`, `live_update`, `alert_once`, `cycle_seconds`,
-  `time_remaining_seconds`, `minutes_left`, `live_updates_sent`, `live_updates_cap`,
-  and (with the chronometer on) `chronometer`, `when`, `countdown`.
-
-### iOS Live Activity enrichment
-
-For `mobile_app_*` **live** targets only, WashData adds the fields an iOS Live Activity
-needs so a companion-app widget can track the cycle on the lock screen:
-
-- `subtitle` - the matched program name.
-- `content_state` - a dict `{state, progress_pct, eta_timestamp, program, device}` for the
-  Live Activity to render.
-- `activity` - `start` / `end` markers. Retained for compatibility, but note these are
-  **not** what ends the Activity: there is no `activity` key in the companion app's
-  notification API. WashData ends the Activity the documented way, by sending
-  `clear_notification` with the live tag once the cycle has finished.
-
-These keys are only attached to `mobile_app_*` targets; Android and other notify platforms
-are unaffected (they never receive them, so strict-schema platforms are not broken).
+```yaml
+actions:
+  - action: ha_washdata.mark_unloaded
+    data:
+      device_id: <your WashData device id>
+```
 
 ---
 
-## Quiet hours, milestones & rate tips
+## Message placeholders
 
-### Quiet hours
+For the message fields only; automations use `{{ trigger.event.data.* }}`. A placeholder the
+message does not support makes WashData send its default text instead.
 
-Set a do-not-disturb window with **Quiet Hours Start / End** (`notify_quiet_start_hour` /
-`notify_quiet_end_hour`), both hours `0-23`. The feature is **off** when either is unset or
-the two are equal, and windows that **cross midnight** are supported (e.g. start `22`, end
-`7`).
+| Message | Default | Placeholders |
+| --- | --- | --- |
+| Notification Title | `WashData: {device}` | `{device}` |
+| Start Message | `{device} started.` | `{device}`, `{program}` (usually `detecting...` this early) |
+| Pre-Complete Message (each live update) | `{device}: Less than {minutes} minutes remaining.` | `{device}`, `{program}`, `{minutes}` (minutes left) |
+| Reminder Message (the Pre-End Alert) | `{device}: about {minutes} minutes left.` | `{device}`, `{program}`, `{minutes}` (the Pre-End Alert setting) |
+| Finish Message | `{device} finished. Duration: {duration}m.` | `{device}`, `{program}` (or `unknown`), `{duration}` (minutes), `{energy_kwh}`, `{cost}`, `{time_finished}` (HH:MM), `{vs_typical}`, `{cycle_count}` (lifetime), `{status}` |
+| Unload reminder (not editable in the panel) | `{device} finished {duration}m ago - laundry is still inside.` | `{device}`, `{duration}` (minutes since the end), `{delay}` |
+| Milestone Message | `{device} has completed {cycle_count} cycles!` | `{device}`, `{cycle_count}` |
+| Peak-Rate Message | `Running at peak rate ({price}/kWh).` | `{device}`, `{price}` |
+| Cycle timer message | `{device}: {minutes} min timer` | `{device}`, `{program}`, `{minutes}` |
 
-- **Held inside the window:** the finished, clean-laundry nag, pre-completion / reminder,
-  and milestone notifications. They are queued and delivered the moment the window ends.
-- **Never delayed:** live-progress ticks and the start notification, so a cycle you kick
-  off at night still confirms it started.
+In the finish message, `{cost}` has two decimals and no currency sign (empty without an energy
+price; time-weighted with a price entity, see [[Settings-Visual-Guide]]). `{vs_typical}` reads like
+`12% longer than usual`. `{status}` is `completed` or `force_stopped`.
 
-### Cycle milestones
+**Language:** default texts are English (fixed phrases follow the server language). Write the
+messages in your language, or build per-person text in an automation.
 
-`notify_milestones` is a list of lifetime completed-cycle counts (default `[50, 100, 500,
-1000]`). When the appliance's lifetime count crosses one of them, a single celebration
-notification fires using `notify_milestone_message` (default *"{device} has completed
-{cycle_count} cycles!"*). It is a one-off per milestone, respects quiet hours, and adds no
-new notification type or entity. Placeholders: `{device}`, `{cycle_count}`.
+---
 
-### Peak-rate tip on start
+## Quiet hours, presence, milestones, peak-rate tip
 
-When an energy price is configured and `peak_rate_threshold` is set (and positive), a
-cycle that starts while the current price is **at or above** the threshold gets a one-line
-tip appended to the start notification, from `peak_rate_message` (default *"Running at peak
-rate ({price}/kWh)."*). It is purely informational - WashData never schedules, delays, or
-controls the appliance. Placeholders: `{device}`, `{price}`.
-
-### Time-weighted cost
-
-A dynamic tariff moves while the appliance runs, so the price current when a cycle ends is
-not the price its energy was bought at. With **Time-Weighted Cost** on (Settings ->
-Notifications -> Energy, on by default), WashData records the price while the cycle runs and
-charges each stretch of the power curve at the price in force then. `{cost}` and
-`cycle_data.cost` then carry that figure, and `cycle_data.energy_price` carries the
-**effective** price it works out to (cost divided by kWh) rather than any single tariff
-reading. `cycle_data.energy_price_mode` tells the two apart: `dynamic` or `fixed`.
-
-It needs no setup beyond a price **entity**: the price is tracked live during the cycle, and
-if Home Assistant was restarted mid-cycle the gap is recovered from the recorder. A static
-price has no time dimension, so the setting is ignored there.
-
-Cycles recorded before you enabled it keep the cost they were given. **Diagnostics ->
-Process History** recalculates them from the recorder's price history, as far back as your
-recorder retention goes; a cycle whose price history is gone keeps its existing figure.
-
-The running cost estimate on the progress sensor follows the same rule: energy already used
-is charged at the prices it was actually bought at, and only the energy still to come is
-charged at today's price. WashData does not forecast the tariff.
+- **Quiet hours** (hours 0-23, may cross midnight, for example 22 to 7): the finished notification,
+  Pre-End Alert, unload reminder and milestones wait until the window ends. Start, live updates and
+  cycle timers are never held. Blank or equal hours turn it off.
+- **Held notifications survive a restart** for up to 24 hours (not live updates, timers or the
+  unload reminder).
+- **Milestones:** one notification when the lifetime cycle count reaches each listed number.
+- **Peak-rate tip:** if the energy price is at or above **Peak-Rate Threshold** when a cycle starts,
+  the start notification gets the tip. Information only; WashData never delays the appliance.
 
 ---
 
 ## Events reference
 
-WashData fires these events on the Home Assistant event bus, suitable as automation
-triggers (`platform: event`). All are gated by the **Fire Automation Events** toggle
-(default on); disable it to suppress them globally without touching automations.
+The cycle events need **Fire HA Events for Notifications** on; `ha_washdata_pump_stuck` always
+fires. Training fires `ha_washdata_ml_training_complete` (see [[ML-Subsystem]]). Times are ISO
+strings in UTC.
 
 ### `ha_washdata_cycle_started`
 
-Fired immediately when a cycle is detected (state machine first leaves `OFF`). The
-profile match has typically not run yet, so `program` is usually `"detecting..."` or
-`"unknown"`; use `ha_washdata_cycle_ended` if you need the resolved profile name.
+Fired when a cycle is confirmed running.
 
-```yaml
-event_type: ha_washdata_cycle_started
-data:
-  entry_id: 01KR1WGJYHJBTT5MEGS0VRXC4D     # config-entry id, stable across restarts
-  device_name: Waschmaschine                # the integration title you configured
-  device_type: washing_machine              # washing_machine | dryer | washer_dryer | dishwasher | air_fryer | bread_maker | pump | generic | other
-  program: "detecting..."                   # may resolve to a profile name later in the cycle
-  start_time: "2026-05-09T07:43:08.626640+02:00"
-```
+| Field | Value |
+| --- | --- |
+| `entry_id` | Config entry id, stable across restarts and renames |
+| `device_name` | Device name |
+| `device_type` | For example `washing_machine`, `dishwasher`, `generic`, `other` |
+| `program` | Usually `detecting...`; the program if you picked one in advance |
+| `start_time` | Cycle start |
 
 ### `ha_washdata_cycle_ended`
 
-Fired once the cycle has fully terminated and been written to history. Carries the full
-cycle record minus the raw power trace (`power_data`, `debug_data`, `power_trace` are
-stripped to stay under Home Assistant's 32 KB event payload limit; fetch them via the
-diagnostics download if you need the samples).
+Fired once a cycle has ended and been saved, interrupted and force-stopped ones included.
 
-```yaml
-event_type: ha_washdata_cycle_ended
-data:
-  entry_id: 01KR1WGJYHJBTT5MEGS0VRXC4D
-  device_name: WashingMachine
-  program: "40C / 1200rpm / cotton"         # resolved profile name, or "unknown" if no match
-  label_applied: true                       # false: `program` is only the best guess, the cycle stays unlabelled
-  match_margin: 0.143                       # winner minus runner-up score; 1.0 = only candidate, null = no match
-  duration: 13784.144562                    # seconds (float)
-  start_time: "2026-05-09T07:43:08.626640+02:00"
-  end_time:   "2026-05-09T11:32:52.771202+02:00"
-  cycle_data:
-    id: db87b5b60b2e                        # 12-char hex, stable cycle identifier
-    start_time: "2026-05-09T07:43:08.626640+02:00"
-    end_time:   "2026-05-09T11:32:52.771202+02:00"
-    duration: 13784.144562                  # seconds (float)
-    max_power: 2063                         # watts (peak observed in the cycle)
-    energy_wh: 1564.04                      # integrated energy over the cycle
-    cost: 0.42                              # energy cost frozen at completion (your HA currency); absent if no price is configured
-    energy_price: 0.27                      # price per kWh behind `cost`. With Time-Weighted Cost this is the *effective*
-                                            #   price the cycle paid (cost / kWh), not a tariff you can look up
-    energy_price_mode: dynamic              # dynamic = charged at the price in force through the cycle;
-                                            #   fixed = one price frozen at the end. Absent if no price is configured
-    status: completed                       # completed | interrupted | force_stopped
-    termination_reason: timeout             # timeout | smart | force_stopped | user | terminal_drop
-    profile_name: null                      # null when no profile was matched
-    sampling_interval: 43                   # mean seconds between power readings
-    device_type: washing_machine
-    signature:                              # feature vector used for matching
-      duration: 13784.1
-      total_energy: 1564.04
-      max_power: 2063
-      event_density: 0
-      time_to_first_high: 1416.1
-      high_phase_ratio: 0.149
-      p05: 17                               # 5th-percentile power (W)
-      p25: 38
-      p50: 91
-      p75: 203
-      p95: 2024.8
-```
+| Field | Value |
+| --- | --- |
+| `entry_id`, `device_name` | As above |
+| `program` | The stored program, else the best guess, else `unknown` |
+| `label_applied` | `true`: stored under `program` (clear match, or your pick). `false`: `program` is only a guess |
+| `match_margin` | Winner's lead over the runner-up, 0-1 (`1.0` with one candidate, `null` with none). Below about 0.08 the cycle is not labelled. |
+| `duration` | Seconds (float) |
+| `start_time`, `end_time` | Cycle start and end |
+| `cycle_data` | The stored cycle without its power trace (see below) |
+
+Useful `cycle_data` fields:
+
+| Field | Value |
+| --- | --- |
+| `id`, `max_power` | 12-character cycle id, peak watts |
+| `status` | `completed`, `interrupted` or `force_stopped` |
+| `termination_reason` | `timeout`, `smart`, `user`, `force_stopped` or `terminal_drop` |
+| `profile_name` | Stored program, `null` when unlabelled |
+| `match_confidence` | Match score, 0-1 (not a probability) |
+| `energy_wh` | Energy from the power readings (`energy_meter_wh` too with an external meter) |
+| `cost`, `energy_price`, `energy_price_mode` | Cost, price per kWh, `dynamic` (time-weighted) or `fixed`; absent without a price |
+
+### `ha_washdata_cycle_stalled`
+
+Fired once per stall: a flat standby-level draw longer than the program normally has (30 minutes
+with no program), for example a washer halted by an unbalanced load. The cycle stays open and
+continues when the machine resumes.
+
+| Field | Value |
+| --- | --- |
+| `entry_id`, `device_name`, `device_type`, `program` | As above |
+| `stalled_since` | When the flat stretch began |
+| `stalled_for_s` | Seconds stalled so far |
+| `elapsed_at_stall_s` | Seconds into the cycle when it began |
+| `plateau_w` | The standby draw, watts |
+| `matched_profile` | The program it was matched to, or `null` |
 
 ### `ha_washdata_pump_stuck`
 
-*(Pump device type only.)* Fired once when an active pump cycle exceeds the configured
-stuck-pump duration. Useful for sump-pit, condensate, or borehole-pump alarms.
+Pump devices only. Fired once when a pump runs longer than **Pump Stuck Duration** (default 1800 s).
 
-```yaml
-event_type: ha_washdata_pump_stuck
-data:
-  entry_id: 01KR1WGJYHJBTT5MEGS0VRXC4D
-  device: Sumppumpe                         # the integration title (note: legacy key name)
-  elapsed_seconds: 1830                     # how long the pump had been running
-  threshold_seconds: 1800                   # the configured stuck-pump threshold
-```
+| Field | Value |
+| --- | --- |
+| `entry_id` | Config entry id |
+| `device` | Device name (note: not `device_name`) |
+| `elapsed_seconds` | How long it has run |
+| `threshold_seconds` | The configured limit |
 
 ---
 
-## Ask Assist (conversation intent)
+## Entity attributes for automations
 
-WashData registers a Home Assistant **conversation intent**, `HaWashdataStatus`, so you can
-ask your voice or text assistant about an appliance and get a live, plain-language answer
-derived from the manager/sensor state:
+Entity states are listed in the [README](https://github.com/3dg1luk43/ha_washdata#entities).
+Useful attributes:
 
-- *"Is my washer done?"* → "still running, about 20 minutes left" / "finished 5 minutes
-  ago" / "not running"
-- *"How long until the dryer finishes?"* - an optional appliance name disambiguates when
-  more than one device is configured.
+| Entity | Attributes |
+| --- | --- |
+| `sensor.<device>_state` | `sub_state` (for example `Stalled`), `current_program_guess`, `cycle_anomaly` (`overrun` past 1.5x the usual length, or `stalled`) with `overrun_ratio`, `envelope_position` (0-1 along the program's curve), `maintenance_due`, `pump_stuck` (pumps) |
+| `sensor.<device>_program` | Once a program is recognised: `active_phase`, `phase_ranges`, `phase_catalog`, `reference_profile` |
+| `sensor.<device>_progress` | `projected_energy_kwh`, `projected_cost` once a projection exists |
+| `sensor.<device>_cycle_count` | `stored_cycles` (the state is the lifetime count) |
+| `binary_sensor.<device>_maintenance_due` | `due_task_ids`, `due_tasks` |
+| Per-program count sensors (diagnostic) | `average_consumption_kwh`, `average_length_min`, `last_run`, `power_profile` (watts per 15 min, for price planners) |
 
-The intent handler is registered automatically and works immediately from **automations**,
-the `intent_script` integration, developer tools, and the **Assist pipeline**. What Home
-Assistant does *not* allow a custom integration to do is inject trigger sentences into the
-built-in conversation agent at runtime, so you teach Assist which phrases map to the intent
-with a config-directory **sentence pack**. A ready-to-use English pack ships at
-`docs/custom_sentences/en/ha_washdata.yaml` - copy it to
-`<config>/custom_sentences/en/ha_washdata.yaml` and restart Home Assistant. The minimal
-shape (one file per language) is:
-
-```yaml
-language: en
-intents:
-  HaWashdataStatus:
-    data:
-      - sentences:
-          - "is my {name} done"
-          - "is the {name} finished"
-          - "how long until the {name} finishes"
-          - "how long is left on the {name}"
-      - sentences:
-          - "is the laundry done"
-          - "how long until it finishes"
-lists:
-  name:
-    wildcard: true
-```
-
-The `{name}` slot is optional; without it the assistant answers for the single (or first)
-configured device. Prefer templated responses? Declare the same `intent_type`
-(`HaWashdataStatus`) via the `intent_script` integration instead.
+`reference_profile` is the program's expected power curve, for energy managers that want to see a
+heating spike still to come: `points` (up to about 50 `[seconds from start, watts]`), `duration_s`
+and `cycle_count`. It is not in the recorder; read it from the current state.
 
 ---
 
-## Entity attributes useful in automations
+## Ask Assist
 
-Beyond the entity states listed in the [README](https://github.com/3dg1luk43/ha_washdata#entities-provided), a few
-attributes are handy when building dashboards and automations:
+Assist can answer "Is my washer done?" or "How long until the dryer finishes?" (intent
+`HaWashdataStatus`). Integrations cannot add sentences, so copy
+[`docs/custom_sentences/en/ha_washdata.yaml`](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/custom_sentences/en/ha_washdata.yaml)
+to `<config>/custom_sentences/en/ha_washdata.yaml` and restart. Other languages: same file under
+your language code, with translated sentences.
 
-- `sensor.<name>_state` exposes `sub_state` (finer-grained state), `current_program_guess`,
-  and `samples_recorded`; pump devices also expose `pump_stuck`.
-- `sensor.<name>_program` exposes the matched profile's phase ranges/catalog when a real
-  profile is matched (used by phase-aware cards). Once matched it also exposes
-  `reference_profile`, the matched program's expected power-over-time shape:
-
-  ```yaml
-  reference_profile:
-    points:            # up to ~50 samples, absolute seconds from cycle start
-      - [0, 12.0]      # [offset_s, watts]
-      - [72, 2105.3]
-      - [3600, 4.0]
-    duration_s: 3600.0 # profile's typical total duration
-    cycle_count: 12    # cycles behind the learned average
-  ```
-
-  This is a forward-looking load shape for energy-management automations (e.g. peak
-  shaving): slice `points` from the live position - which you already know from
-  `sensor.<name>_cycle_progress` (or elapsed vs. `duration_s`) - to see the expected
-  *remaining* draw, such as a heating spike still to come, rather than only a scalar
-  ETA. It appears **only while a real profile is matched** - it is absent while the
-  state sensor still reads `detecting…` or the cycle is unmatched, so an automation can
-  distinguish "no forecast yet" from "forecast available." The curve is a live signal
-  and is intentionally **not stored in the recorder** (it has no historical value); read
-  it from the current state, not from history.
-
-For the full cycle record (energy, peak power, termination reason, feature signature),
-trigger on `ha_washdata_cycle_ended` and read `cycle_data` as shown above.
+`{name}` picks an appliance; without it, WashData describes the running ones. `intent_script` can
+handle the intent too.

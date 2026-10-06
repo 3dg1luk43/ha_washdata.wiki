@@ -1,155 +1,122 @@
-# Development Tools
+# Developer Tools
 
-Note: Some examples use "washer" in topic/entity names, but the same tooling applies to other predictable-cycle appliances (e.g., dryers and dishwashers).
+Scripts in `devtools/` for building, checking and releasing WashData, and the harnesses that
+measure its accuracy. Run them from the repo root. Tests, the real-HA test box and the mock MQTT
+plug are on [[Testing]].
 
-**See [Testing](https://github.com/3dg1luk43/ha_washdata/wiki/Testing) for comprehensive documentation.**
+## Generated files
 
-All testing and mock socket documentation has been consolidated into [Testing](https://github.com/3dg1luk43/ha_washdata/wiki/Testing):
+Never hand-edit these. Regenerate them and commit them in the same commit as their source.
 
-- Mock socket reference & parameters
-- Testing procedures
-- Debugging guide
+| Command | Produces | Check only |
+|---|---|---|
+| `node devtools/build_panel.mjs` | `www/ha-washdata-panel.min.js`, `www/ha-washdata-card.min.js`, `www/build-manifest.json` | `--check` |
+| `python3 devtools/generate_ws_types.py` | `www/ws-types.d.ts`, `docs/WS_API.md` (from `ws_schema.py`) | `--check` |
 
-## Quick Start
+- Run `build_panel.mjs` after every edit to `www/*.js`. Its dependencies install once with
+  `npm ci --prefix devtools`.
+- The `.min.js` files are what users download. `frontend.py` serves one only while the source hash
+  recorded in `build-manifest.json` matches the file on disk, so a forgotten rebuild serves the
+  larger readable file instead of stale code.
+- `./devtools/install_hooks.sh` installs a pre-commit hook that rejects a commit whose **staged**
+  bundles do not match the staged source (the usual miss: rebuilt, but only the source committed).
+  `git commit --no-verify` skips it.
+- `devtools/` is an ES module package: a new CommonJS script there must end in `.cjs`.
 
-```bash
-cd /root/ha_washdata
-pip install paho-mqtt nicegui
-python3 devtools/mqtt_mock_socket.py --source path/to/washdata_export.json
-```
+## Other checks
 
-Open the web UI on `http://localhost:8081` (`--web-port` to change) and press **Start**,
-or press the plug's Start button in Home Assistant. `--list` shows the scenarios and plug
-reporting modes; `--dry-run` shows what a run would publish.
-See [https://github.com/3dg1luk43/ha_washdata/wiki/Testing#mock-socket-reference](https://github.com/3dg1luk43/ha_washdata/wiki/Testing#mock-socket-reference) for full documentation.
-
----
-
-## Releasing (`release_check.sh`)
-
-The panel is a **generated** artifact. `custom_components/ha_washdata/www/ha-washdata-panel.js`
-is the source of truth; `devtools/build_panel.mjs` minifies it into
-`ha-washdata-panel.min.js` and records the source hashes in `build-manifest.json`.
-`frontend.py` serves the minified file **only** while the recorded hash still matches the
-source on disk, so a forgotten rebuild degrades to the larger readable file rather than
-serving stale code.
-
-That fails safe, but it does not fail *loudly*: a release built from a stale bundle
-silently loses the ~32% size win for every user. `devtools/release_check.sh` is the gate.
-
-```bash
-# Verify everything a release needs (this is also what CI runs)
-devtools/release_check.sh
-
-# Regenerate the artifacts instead of just failing on them
-devtools/release_check.sh --fix
-
-# Add the slow suite, the E2E suite, and E2E against the minified bundle
-devtools/release_check.sh --full
-
-# Also require the tag to agree with manifest.json
-devtools/release_check.sh --tag v0.5.5
-```
-
-It exits with the number of failed checks, and every failure prints the command that
-fixes it. What it checks:
-
-| Check | Why it matters |
+| Command | What it does |
 |---|---|
-| `*.min.js` + `build-manifest.json` match their sources | Also enforced by `tests/test_panel_build.py` and the CI `generated-artifacts` job; this is the local pre-tag copy of that gate. The runtime only ever falls back to the bigger file, so nothing *breaks* to tell you |
-| `ws-types.d.ts` + `docs/WS_API.md` match `ws_schema.py` | Generated from the schema; drift means the published contract is wrong |
-| `manifest.json` version == top `CHANGELOG.md` heading (== `--tag`) | The version HACS reports, the version humans read, and the version GitHub publishes are three separate strings |
-| `strings.json` == `translations/en.json` | Project invariant for the HA key namespace |
-| Every shipped `.json` parses | One malformed translation file breaks startup for that locale |
-| No leading/trailing whitespace in translation values | Home Assistant's own validator rejects it |
-| Python compiles, panel + card JS parse, panel render smoke | A backtick in panel CSS blanks the panel at runtime and only the smoke test sees it |
-| Fast pytest suite (`--full` adds slow + E2E) | |
-| The build artifacts are **tracked by git** | They are served to users, so an untracked artifact never ships at all |
+| `python3 devtools/docs_check.py` | Checks hand-written docs against the code: `file.py:symbol` anchors, quoted constant values, migration version ranges, em dash count. Only failures not in `devtools/docs_check_baseline.json` fail; `--update-baseline` rewrites it. Stdlib only, under a second |
+| `python3 devtools/sync_translations.py` | Removes HA-layer translation keys that `strings.json` no longer has. Structure only, never translates, does not touch panel translations |
+| `devtools/verify.sh` | The whole verification on one shared core budget. `quick` (default): generated files, docs check, fast suite, E2E. `full`: adds the slow suite, minified E2E, `release_check.sh`, the end-gate and matcher gates. `--box` adds the test box, `--dry-run` shows the plan |
 
-### Release procedure
-
-1. Bump `custom_components/ha_washdata/manifest.json` `version` to match the new
-   `## <version>` heading in `CHANGELOG.md`. Do this first: every run of the script
-   checks the two against each other, so doing it later means step 2 reports a version
-   failure you already know about.
-2. `devtools/release_check.sh --fix` - rebuilds the bundles and regenerates the WS artifacts.
-3. `devtools/release_check.sh --full --tag <version>` - must exit 0.
-4. Commit **including** `www/*.min.js` and `www/build-manifest.json`. They are build
-   outputs but they are the files users download, so they are committed deliberately.
-5. Tag and push. The **Release Preflight** workflow re-runs the same checks against the
-   tag, so a mismatch is caught even if step 3 was skipped.
-
-### CI
-
-- **Tests** (`.github/workflows/tests.yml`) runs on every push and PR: the fast pytest
-  suite, the generated-artifact checks, the panel smoke test, and the E2E suite both
-  against the readable source *and* against the minified bundle. The second E2E run is
-  not redundant - a minifier that renamed something the panel reaches by name would pass
-  every other check.
-- **Release Preflight** (`.github/workflows/release_preflight.yml`) runs on a pushed tag
-  and enforces the version agreement that only exists at release time.
-
-Slow tests are deliberately **not** in CI: they replay real traces from `cycle_data/`,
-which is gitignored and therefore absent on a runner. Run them locally
-(`./run_tests.sh --slow`) or via `release_check.sh --full`.
-
----
-
-## Diagnostic Analyser (`analyze_diag.py`)
-
-Shows what the **shipped suggestion engine** would propose for one WashData export or
-diagnostics dump, offline. It builds the device's real manager from the file's own settings,
-rebuilds the program envelopes with the current code, runs every suggestion pass and shows
-what the Settings tab would list. It has no heuristics of its own (until 0.5.8 it carried a
-drifted copy of the suggestion formulas).
-
-### Usage
+## Release check (`release_check.sh`)
 
 ```bash
-# From the repository root with the venv activated:
-source .venv/bin/activate
-
-python3 devtools/analyze_diag.py path/to/diagnostics_export.json
-python3 devtools/analyze_diag.py                      # prompts for the file
-python3 devtools/analyze_diag.py --no-color export.json
-python3 devtools/analyze_diag.py export.json --json out.json
+devtools/release_check.sh                    # verify only (what CI runs on a tag)
+devtools/release_check.sh --fix              # regenerate the artifacts instead of failing
+devtools/release_check.sh --full             # also the slow suite and both E2E runs
+devtools/release_check.sh --tag v0.5.8       # also require the tag to match manifest.json
+devtools/release_check.sh --skip-tests       # every check except the test suites
 ```
 
-### What it produces
+It exits with the number of failed checks, and each failure prints the command that fixes it.
 
-Per suggestible setting: the value the device runs with (its option, else the device
-default), what the engine proposes now, the suggestion stored in the file, and the engine's
-reason. Then a per-program cycle summary. Suggestions the Settings tab would hide (muted, or
-equal to what the device already runs) are left out, as in the panel.
+| Area | Checks |
+|---|---|
+| Build artifacts | panel and card bundles current; WS types and `docs/WS_API.md` current; docs check passes; matcher baseline current (warning only) |
+| Version | `manifest.json` version, top `CHANGELOG.md` heading and `--tag` agree |
+| Translations | `strings.json` == `translations/en.json`; every shipped JSON parses; no leading/trailing whitespace; `{placeholders}` match English (HA and panel) |
+| Code | Python compiles; panel and card JS parse; panel render smoke test |
+| Tests | fast suite; `--full` adds slow, E2E and minified E2E |
+| Hygiene | the bundles are tracked by git; uncommitted changes (warning only) |
 
-The cadence model is rebuilt from the stored traces, which is the one approximation.
+**Release steps**
 
-### How to get a diagnostic export
+1. Bump `version` in `custom_components/ha_washdata/manifest.json` to the new top heading in
+   `CHANGELOG.md`.
+2. `devtools/release_check.sh --fix`
+3. `devtools/release_check.sh --full --tag <version>` must exit 0.
+4. Commit, including `www/*.min.js` and `www/build-manifest.json`.
+5. Tag and push. The Release Preflight workflow re-runs the checks against the tag.
 
-1. In Home Assistant go to **Settings → Devices & Services → WashData**.
-2. Click the three-dot menu on the device card and choose **Download Diagnostics**.
-3. Pass the downloaded `.json` file to `analyze_diag.py`.
+## CI workflows
 
----
+| Workflow | Runs on | What it does |
+|---|---|---|
+| **Checks** (`tests.yml`) | every push and PR | Generated files current, docs check, panel JS parse + render smoke. The fast pytest suite runs on **pull requests only** |
+| **Release Preflight** (`release_preflight.yml`) | a pushed tag (`v*`), or by hand | `release_check.sh --tag <tag>` |
+| **Validate with hassfest** (`hassfest.yml`) | push, PR, daily | Home Assistant's manifest and translation validator |
+| **Validate** (`validate.yml`) | push, PR, daily | HACS validation |
+| **Validate Pull Request** (`validate_pr.yml`) | PR | PR description filled in, linked to an accepted issue |
+| Issue and PR housekeeping | issues, schedules | issue validator, auto-assign, closing stale or incomplete issues and PRs, notifying issues named in a release |
 
-## Evaluation harnesses
+CI does not run the slow suite (its corpus is not in git) or the E2E suites. Run those locally
+with `./run_tests.sh --all` or `release_check.sh --full`.
 
-Committed harnesses that tuning and accuracy claims rest on. Run from the repo root.
-Except `docs_check.py`, they replay the maintainer-local `cycle_data/` corpus
-(gitignored), so they cannot run on a fresh clone. `--help` (or the module docstring
-where a script takes no arguments) has the detail.
+## Suggestion analyser (`analyze_diag.py`)
 
-| Command | What it measures |
-|---------|------------------|
-| `python3 devtools/eval.py run --mode fast` | Leave-one-cycle-out evaluation of the shipped matcher (`--mode full` for every scorable fold) |
-| `python3 devtools/eval.py compare BASE.json NEW.json` | Paired comparison of two `run` results |
-| `python3 devtools/end_gate_eval.py --loo --all-formats` | What the fallback end gate costs and saves on real traces: end lag, early ends, splits (`--loo`: leave-one-out; `--all-formats`: diagnostics dumps too) |
-| `python3 devtools/eta_eval.py` | The live ETA on real traces: when it first appears and how wrong it is |
-| `python3 devtools/energy_projection_eval.py` | Accuracy of the live projected-energy figure, leave-one-out |
-| `python3 devtools/decisive_margin_eval.py` | How often the mid-cycle decisive-margin bypass fires with no runner-up |
-| `python3 devtools/min_off_gap_eval.py` | Splits and merges for each candidate `min_off_gap` statistic (replays unmatched) |
-| `python3 devtools/playground_parity_eval.py` | Whether a Playground replay decides what the live integration decides (`--mode replay` or `--mode match`) |
-| `python3 devtools/suggestion_loop_eval.py` | Iterates "Apply all" on every corpus device: fixed point, oscillation or ladder |
-| `python3 devtools/terminal_drop_plugpull_eval.py` | Synthetic plug-pull: how fast the terminal-drop finalize closes a cut cycle |
-| `python3 devtools/margin_display_fit.py RESULT.json` | Fits the Status card's "~N% sure" figure from the live match margin (input: an `eval.py` result) |
-| `python3 devtools/docs_check.py` | Docs consistency check: symbol anchors, constant values, register ids, em dash ratchet, deep-dive identifiers |
+Shows what the shipped suggestion engine would propose for one WashData export or diagnostics
+dump, offline. It builds the device's real manager from the file's own settings, rebuilds the
+program curves and lists what the Settings tab would show: per setting the current value, the new
+suggestion, the suggestion stored in the file, and the reason. Then a per-program cycle summary.
+
+```bash
+python3 devtools/analyze_diag.py path/to/export.json
+python3 devtools/analyze_diag.py path/to/export.json --json out.json   # also write a JSON report
+python3 devtools/analyze_diag.py                                       # asks for the file
+```
+
+Get a diagnostics dump from **Settings > Devices & services > WashData**, three-dot menu on the
+entry, **Download diagnostics**.
+
+## Eval harnesses
+
+The measurements behind tuning and accuracy claims. They replay the maintainer's `cycle_data/`
+corpus (gitignored), so most cannot run on a fresh clone; many take `--corpus DIR` for your own exports.
+`--help` lists every option.
+
+| Command | Measures |
+|---|---|
+| `eval.py run --mode fast` | Matching accuracy on the shipped matcher, leave-one-cycle-out at 100/75/50/25% of each cycle (`--mode full`: every fold; `--out FILE`) |
+| `eval.py compare BASE.json NEW.json` | Paired deltas between two runs, McNemar test; exits 1 on a regression |
+| `eval.py baseline-status` | Whether `devtools/eval_baseline.json` is stale |
+| `end_gate_eval.py --loo --all-formats` | Cycle ends: lag, early ends, splits per device type (`--check devtools/end_gate_baseline.json` exits 1 on a regression; `--shipped-watchdog` uses the device default watchdog) |
+| `eta_eval.py --all-formats` | When the first ETA appears and how wrong it is by elapsed fraction |
+| `energy_projection_eval.py` | Accuracy of the live projected energy, leave-one-out |
+| `decisive_margin_eval.py --loo` | The mid-cycle program switch bypass and runner-up exposure (`--switching`: commit and switch accuracy) |
+| `prefix_guard_eval.py` | The guards that stop Smart Termination ending a long program early (`--sweep` for thresholds) |
+| `min_off_gap_eval.py` | Splits and merges for each candidate Min Off Gap rule (replays unmatched) |
+| `start_gate_eval.py --manifest FILE` | Start gates on raw power histories: missed, late and phantom starts |
+| `lead_in_eval.py` | How much of a cycle's start the stored chart misses |
+| `playground_parity_eval.py --mode replay` | Whether a Playground replay decides what the live integration decides (`--mode match`: matcher calls on the same prefix) |
+| `suggestion_loop_eval.py` | "Apply all" repeated per device: fixed point, oscillation, ladder, erased cycles |
+| `terminal_drop_plugpull_eval.py` | Synthetic plug-pull: how fast the terminal-drop finalize closes a cut cycle |
+| `ml_energy_gate_eval.py` | The on-device projected-energy model's promotion gate and error |
+| `advisory_usefulness_eval.py` | Whether the computed profile advisories are worth showing |
+| `margin_display_fit.py RESULT.json` | Fits the Status card's "~N% sure" figure from an `eval.py --mode full` result |
+
+`dtw_ab_eval.py` is a prototype table for DTW and grouping variants on complete cycles. It does
+**not** run the shipped matcher; measure matcher changes with `eval.py`, and end, prefix-guard or
+mid-cycle switch changes with their own harnesses above.

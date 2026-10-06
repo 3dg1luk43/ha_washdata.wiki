@@ -7,51 +7,45 @@
 
 # WashData Wiki
 
-Welcome to the WashData documentation. WashData is a Home Assistant custom integration that monitors appliances via smart power plugs, detects cycles, learns power-consumption profiles, and estimates time remaining.
+WashData watches an appliance through its smart plug: it detects each cycle, recognises the
+program and tells you how long is left. Install and first setup are in the
+[README](https://github.com/3dg1luk43/ha_washdata#readme).
 
----
+## Get started
 
-## User Documentation
+| Page | For |
+| :--- | :--- |
+| [[Smart-Plugs]] | Choosing and setting up the plug |
+| [[FAQ]] | Short answers to common questions |
+| [[Panel-Walkthrough]] | A tour of every panel tab |
 
-| Page | Description |
-|------|-------------|
-| [[Notifications-and-Events]] | Every notification option, automation templates, event payload reference, and entity attributes |
-| [[Settings-Visual-Guide]] | Visual graphs explaining what each detection/matching setting actually does |
-| [[Panel-Walkthrough]] | Screenshot tour of every panel tab |
-| [[Community-Store]] | Browse, adopt, and share appliance setups with other WashData users |
-| [[Export-and-Import]] | Backing up a device, transferring one, or moving a single program |
-| [[Community-Projects]] | Community-built projects that work alongside WashData, or offer a different take on what it does |
+## Use it
 
----
+| Page | For |
+| :--- | :--- |
+| [[Settings-Visual-Guide]] | What each setting does, with graphs |
+| [[Notifications-and-Events]] | Push notifications, automations, event payloads |
+| [[Community-Store]] | Adopting or sharing a setup for your model |
+| [[Export-and-Import]] | Backup, transfer, undo an import |
+| [[Community-Projects]] | Projects that work with WashData |
 
-## Reference
+## How it works and development
 
-| Page | Description |
-|------|-------------|
-| [[Implementation-Details]] | Deep dive into the NumPy matching pipeline, state machine logic, phase system, and learning algorithms |
-| [WebSocket API](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/WS_API.md) | Full WebSocket API reference for all panel commands |
-| [[ML-Subsystem]] | The experimental on-device ML subsystem: feature flags, modules, training, and inference |
+| Page | For |
+| :--- | :--- |
+| [[Implementation-Details]] | Detection, matching, learning and storage internals |
+| [[ML-Subsystem]] | The experimental, opt-in ML models |
+| [WebSocket API](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/WS_API.md) | Panel API reference |
+| [[Testing]] | Running the tests, the mock plug, the real-HA test box |
+| [[Developer-Tools]] | Release checks, CI and evaluation scripts |
 
----
+## Links
 
-## Development
-
-| Page | Description |
-|------|-------------|
-| [[Testing]] | Test suite overview, how to run tests, mock MQTT socket, and the Playwright E2E harness |
-| [[Developer-Tools]] | Offline diagnostic analyser and other development utilities |
-
----
-
-## Repository Links
-
-- [README](https://github.com/3dg1luk43/ha_washdata#readme) — Installation, getting started, and quick reference
-- [CHANGELOG](https://github.com/3dg1luk43/ha_washdata/blob/main/CHANGELOG.md) — Version history and release notes
-- [ROADMAP](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/plans/ROADMAP.md) — Feature roadmap
-- [WebSocket API](https://github.com/3dg1luk43/ha_washdata/blob/main/docs/WS_API.md) — Full WS API reference
-- [CONTRIBUTING](https://github.com/3dg1luk43/ha_washdata/blob/main/CONTRIBUTING.md) — How to contribute
-- [SECURITY](https://github.com/3dg1luk43/ha_washdata/blob/main/SECURITY.md) — Reporting security vulnerabilities
-- [CODE OF CONDUCT](https://github.com/3dg1luk43/ha_washdata/blob/main/CODE_OF_CONDUCT.md)
-- [LICENSE](https://github.com/3dg1luk43/ha_washdata/blob/main/LICENSE) — AGPL-3.0-or-later
-- [Releases](https://github.com/3dg1luk43/ha_washdata/releases)
-- [Issues](https://github.com/3dg1luk43/ha_washdata/issues)
+[Changelog](https://github.com/3dg1luk43/ha_washdata/blob/main/CHANGELOG.md) ·
+[Releases](https://github.com/3dg1luk43/ha_washdata/releases) ·
+[Issues](https://github.com/3dg1luk43/ha_washdata/issues) ·
+[Contributing](https://github.com/3dg1luk43/ha_washdata/blob/main/CONTRIBUTING.md) ·
+[Security](https://github.com/3dg1luk43/ha_washdata/blob/main/SECURITY.md) ·
+[Code of Conduct](https://github.com/3dg1luk43/ha_washdata/blob/main/CODE_OF_CONDUCT.md) ·
+[License (AGPL-3.0-or-later)](https://github.com/3dg1luk43/ha_washdata/blob/main/LICENSE) ·
+[Matrix chat](https://matrix.to/#/#washdata:matrix.org)

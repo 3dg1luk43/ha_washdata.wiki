@@ -8,8 +8,9 @@ so cycles merge and no program can be recognised. Give each appliance its own pl
 
 ## My appliance has no programs (air fryer, slow cooker). Does it still work?
 
-Yes. Pick **Air Fryer** where it fits, or **Threshold Device** for anything else. You still get start and end detection, duration, energy and cost per cycle,
-and notifications.
+Yes. Pick **Other (Advanced)** if it repeats the same runs, or **Threshold Device** for anything else
+(the Air Fryer and Bread Maker types were folded into Other (Advanced) in 0.5.9). You still get start
+and end detection, duration, energy and cost per cycle, and notifications.
 
 Time remaining and progress need a recognised program. If you cook the same thing often ("Fries,
 200 °C, 15 min"), record it once as a profile and WashData will recognise it next time. Otherwise

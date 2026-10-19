@@ -61,8 +61,8 @@ This adds a little Zigbee traffic.
 **Tasmota and similar:** lower the telemetry period (Tasmota `TelePeriod`) so readings arrive at
 least every 10-30 s.
 
-After changing the plug, set **Sampling Interval** (Settings, internal) to the plug's interval or
-lower. A higher value only throws readings away.
+WashData uses at most one reading every 2 s on washers, washer-dryers and dishwashers (10 s pumps,
+30 s others), so a faster plug needs no setting.
 
 ## 4. Standby, displays and power-off
 

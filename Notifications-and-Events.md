@@ -27,9 +27,28 @@ Add notify targets to three lists:
 
 ### 2. Automations (full control)
 
-For custom sounds, TTS, lights or conditions, build a Home Assistant automation.
-**Settings > Notifications > Automations** lists this device's automations; **From template**
-creates one with a cycle started or finished trigger for this device already filled in.
+For custom sounds, TTS, lights or conditions, build a Home Assistant automation. The panel's
+**Automations** tab lists this device's automations, creates a new one with a WashData trigger
+already filled in, and installs ready-made [[Automation-Templates]].
+
+**Device triggers:** in Home Assistant's automation editor, pick **Device** as the trigger and your
+WashData device: cycle started, cycle finished, cycle ended (any reason, false starts included),
+anti-wrinkle started, cycle stalled, unload pending. The trigger carries `trigger.program`,
+`trigger.status`, `trigger.duration` (seconds), `trigger.energy_kwh`, `trigger.power_entity` and
+`trigger.switch_entity` (the plug's switch).
+
+```yaml
+alias: Washer done (device trigger)
+triggers:
+  - trigger: device
+    domain: ha_washdata
+    device_id: 0123456789abcdef0123456789abcdef   # picked in the editor
+    type: cycle_finished
+actions:
+  - action: notify.mobile_app_pixel
+    data:
+      message: "{{ trigger.program }} done after {{ (trigger.duration / 60) | round(0) }} min."
+```
 
 **Simple "is it done":** use `binary_sensor.<device>_running`. It stays on through soaks, pauses
 and the end wait, and turns off once at the end (a short false start can flip it too; the next
@@ -69,8 +88,6 @@ actions:
         {{ (trigger.event.data.duration / 60) | round(0) }} min,
         {{ (trigger.event.data.cycle_data.energy_wh / 1000) | round(2) }} kWh
 ```
-
-Events need **Fire HA Events for Notifications** on (the default).
 
 > **Old custom actions** from the removed actions editor still fire. The Automations section offers
 > **Convert to automation** or **Remove**; after converting, replace `{device}`-style placeholders
@@ -128,11 +145,10 @@ Messages: see [placeholders](#message-placeholders). Icon, colour, tap target an
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Notify Only When Home + People | off | Hold notifications until one of the people is home; only the newest live update is kept. |
-| Fire HA Events for Notifications | on | Fire the cycle started, ended and stalled events. |
 | Pre-End Alert | 0 (off) | Minutes before the estimated end for the one-time alert. |
 | Live Update Interval | 300 s | How often live progress refreshes (minimum 30 s). |
 | Live Overrun % Before Alert | 20 % | Extra live updates allowed when a cycle runs long; then they stop until the finish. |
-| Use Live Chronometer | off | Android: ticking countdown in the live notification. |
+| Use Live Chronometer | off | Android: ticking countdown to the estimated finish, shown next to the text. Use `{finish_time}` in the Pre-Complete Message so the text names the finish time instead of a second countdown. |
 | Keep Live Notification On Tap | off | Android: a tap does not dismiss it. |
 | Auto-Dismiss After | 0 | Seconds until a notification disappears; 0 keeps it. |
 | Cycle Timers | none | Notifications at set minutes into a cycle ("add softener"). With Auto-pause the cycle pauses and the notification gets a Resume button. |
@@ -168,7 +184,7 @@ message does not support makes WashData send its default text instead.
 | --- | --- | --- |
 | Notification Title | `WashData: {device}` | `{device}` |
 | Start Message | `{device} started.` | `{device}`, `{program}` (usually `detecting...` this early) |
-| Pre-Complete Message (each live update) | `{device}: Less than {minutes} minutes remaining.` | `{device}`, `{program}`, `{minutes}` (minutes left) |
+| Pre-Complete Message (each live update) | `{device}: Less than {minutes} minutes remaining.` | `{device}`, `{program}`, `{minutes}` (minutes left), `{finish_time}` (estimated finish, e.g. 14:30) |
 | Reminder Message (the Pre-End Alert) | `{device}: about {minutes} minutes left.` | `{device}`, `{program}`, `{minutes}` (the Pre-End Alert setting) |
 | Finish Message | `{device} finished. Duration: {duration}m.` | `{device}`, `{program}` (or `unknown`), `{duration}` (minutes), `{energy_kwh}`, `{cost}`, `{time_finished}` (HH:MM), `{vs_typical}`, `{cycle_count}` (lifetime), `{status}` |
 | Unload reminder (not editable in the panel) | `{device} finished {duration}m ago - laundry is still inside.` | `{device}`, `{duration}` (minutes since the end), `{delay}` |
@@ -200,8 +216,7 @@ messages in your language, or build per-person text in an automation.
 
 ## Events reference
 
-The cycle events need **Fire HA Events for Notifications** on; `ha_washdata_pump_stuck` always
-fires. Training fires `ha_washdata_ml_training_complete` (see [[ML-Subsystem]]). Times are ISO
+All events always fire (the Fire HA Events setting was removed in 0.5.9). Training fires `ha_washdata_ml_training_complete` (see [[ML-Subsystem]]). Times are ISO
 strings in UTC.
 
 ### `ha_washdata_cycle_started`

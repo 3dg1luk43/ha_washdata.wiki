@@ -10,7 +10,7 @@ No dependency beyond NumPy, `ml/` included.
 |---|---|---|---|
 | `SHOW_ML_LAB` | build flag in `const.py` | on | Panel ML insights and the ML Training tab. |
 | `ENABLE_ML_TRAINING` | build flag | on | Allows on-device training and the `trigger_ml_training` service. |
-| `ml_training_enabled` | device option ("Learn from this machine") | off | Daily training run at `ml_training_hour` (02:00). |
+| `ml_training_enabled` | device option ("Learn from this machine") | off | Training checks once a day at 02:00, at most weekly, from 30 cycles (fixed since 0.5.9). |
 | `enable_ml_models` | device option ("Apply smart models during a cycle"), read via `ml_models_enabled(options)` | off | Lets ML reach live decisions. |
 | `ENABLE_ML_END_GUARD`, `ENABLE_ML_REMAINING_TIME` | build flags | off | Keep two consumers off whatever the device option says. |
 

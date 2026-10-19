@@ -9,6 +9,7 @@
 **Use it**
 - [[Settings-Visual-Guide]]
 - [[Notifications-and-Events]]
+- [[Automation-Templates]]
 - [[Community-Store]]
 - [[Export-and-Import]]
 - [[Community-Projects]]

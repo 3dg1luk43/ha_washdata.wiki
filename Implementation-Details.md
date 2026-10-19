@@ -63,7 +63,8 @@ once, labels from that match, saves once and notifies.
   the plug to report again.
 - records every raw reading in the 24 h diagnostics buffer.
 - hands readings to the recorder instead while a manual recording runs.
-- drops a reading sooner than the sampling interval after the last one, unless it is a drop to low
+- drops a reading sooner than the device type's sampling interval (2 s wet appliances, 10 s pumps,
+  30 s others) after the last one, unless it is a drop to low
   power, then calls `CycleDetector.process_reading(power, timestamp)`.
 
 All interval math runs in UTC, so a daylight-saving change cannot split or shorten a cycle. Local
@@ -228,11 +229,11 @@ of all: build new gates on the margin.
 
 **Live switching** (`match_rules.decide_switch`) on the displayed program:
 
-- First commit: the same winner, confidence >= max(0.15, Unmatch Threshold), for Match Persistence
+- First commit: the same winner, confidence >= 0.35, for Match Persistence
   (3) matches in a row; twice as many when ambiguous.
 - Switch: at once when the margin is over 0.12 and the challenger beats the current program; else
   after persistence with a lead over 0.05 (or a rising trend when ambiguous).
-- Back to `detecting...`: under the Unmatch Threshold (0.35) for persistence matches, or every
+- Back to `detecting...`: under 0.35 for persistence matches, or every
   candidate rejected. The detector forgets the expected length.
 - Verified pause: the live match confirms a low-power stretch the envelope expects, and every end
   rule waits. Released at 95% of the envelope span, on high power, after a sustained quiet, or after

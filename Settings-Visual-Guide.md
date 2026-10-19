@@ -105,7 +105,6 @@ Energy allowed during the Off Delay wait (default 0.05 Wh). If more is used, the
 | Curve Pre-roll (`curve_preroll_seconds`) | Adds readings from failed start attempts to the front of a cycle, for machines that probe first (door lock, first fill). 300 s covers most; 0 = off. Learned durations drift for a while after you turn it on. |
 | Smart Termination Ratio (`smart_termination_duration_ratio`) | A recognised program may finish without the full Off Delay once it has run this fraction of its usual length. Lower it (e.g. 0.85) if run times vary; raise it if cycles end early. Empty = 0.98 (0.99 dishwashers). |
 | Power Off Threshold / Delay (`power_off_threshold_w`, `power_off_delay`) | After a cycle, power below the threshold for the delay sets the state to Off. Set it above the switched-off draw, below standby and the Stop Threshold. 0 = off. |
-| Sampling Interval (`sampling_interval`, internal) | Minimum time between processed readings. Set it to your plug's reporting interval or lower; higher only throws readings away. |
 
 ## Matching
 
@@ -134,7 +133,6 @@ programs were too close, or for a program's first 2 cycles.
 |---|---|
 | Auto-Label Confidence (`auto_label_confidence`) | How sure WashData must be to name a cycle without asking, e.g. with **Auto-label cycles**. Default 0.9. Raise it for fewer wrong labels, lower it to label more. |
 | Learning Confidence (`learning_confidence`, internal) | Lowest score at which a finished cycle is labelled (it also needs a clear lead over the runner-up). Below it the cycle stays unlabelled and is not queued for review. Default 0.6; keep it below Auto-Label Confidence. |
-| Unmatch Threshold (`profile_unmatch_threshold`, internal) | Below this live score the program guess is cleared. Keep it a little under the Match Threshold (default 0.35). |
 | Cycles that shape a program (`profile_evidence_sources`) | Which cycles shape program curves: your own, store downloads, imported history. Unticking deletes nothing. |
 
 ## Timing & Watchdog
@@ -153,7 +151,7 @@ show "finished" while you unload.
 
 ![Progress Reset Delay](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_progress_reset.png)
 
-**Auto Maintenance** (`auto_maintenance`, on by default) runs a nightly cleanup: it labels old
+**Auto Maintenance** (`auto_maintenance`, internal, on by default) runs a nightly cleanup: it labels old
 cycles that now clearly match and rebuilds program curves. Cycles are always kept. The other timing
 and debug settings rarely need changing.
 
@@ -164,7 +162,6 @@ and debug settings rarely need changing.
 | Enable Anti-Wrinkle Detection (`anti_wrinkle_enabled`) | Keeps a dryer's tumble pulses after the heat phase with the finished cycle instead of starting new cycles. |
 | Max Anti-Wrinkle Power / Max Duration | A pulse above this power (default 400 W) or longer than this (default 60 s) counts as a new cycle. Set the power just above your tumble pulses. |
 | Max Pulse Gap (`anti_wrinkle_idle_timeout`) | Longest quiet between pulses (default 120 s). Set it above your dryer's longest gap. |
-| Anti-Wrinkle Exit Power (`anti_wrinkle_exit_power`) | Power below this counts as quiet between pulses. The Stop Threshold is used when it is higher, so the default 0.8 W does nothing on most setups; raise it above the Stop Threshold only if your dryer's standby sits above it. |
 | Anti-Crease Finalize Ratio (`anti_crease_finalize_ratio`) | Share of the program's usual length before low-power tumbling counts as the anti-crease tail (default 0.98). Lower it (e.g. 0.75) on load-sensing dryers; keep washers at 0.98, or a wash can end halfway. |
 | Passive-Dry Quiet Release (`dishwasher_end_spike_quiet_release`) | After the expected length, how long a dishwasher must stay quiet (default 600 s) before WashData stops waiting for the final drain. Raise it if a late drain is missed. |
 | Door Opens Automatically At End (`door_opens_at_end`) | For dishwashers that open the door to dry: a door open for the **Door-Open End Dwell** (default 60 s) ends the cycle instead of pausing it. Needs a door sensor. |
@@ -173,4 +170,8 @@ and debug settings rarely need changing.
 Unload reminders are on [[Notifications-and-Events]]; ML Training settings on [[ML-Subsystem]].
 
 Smoothing Window, End Repeat Count, Profile Duration Tolerance, Phase-aware time remaining and Power
-Traces Kept no longer exist; stored values are ignored.
+Traces Kept no longer exist. Removed in 0.5.9: Sampling Interval (each device type's own: 2 s for
+washers, washer-dryers and dishwashers, 10 s pumps, 30 s others), Unmatch Threshold (0.35), Estimate
+Tolerance, Anti-Wrinkle Exit Power (0.8 W or the Stop Threshold, whichever is higher), Fire HA Events
+(events always fire), and the ML training hour, minimum cycles and interval. The External End Trigger
+is on whenever its sensor is set. Stored values are removed on upgrade.

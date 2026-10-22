@@ -66,8 +66,10 @@ Imported). Hover the **Flags** icons for detail; a cost with a dotted underline 
 ### Maintenance
 
 Log servicing and get reminded every N cycles; add your own tasks (every N cycles and/or N days) and
-log them done in one click. The **Maintenance due** binary sensor is on while a task is due. The
-cycle total only goes up; correct it here if needed.
+log them done in one click, or let a program do it: under **Done automatically** tick the programs
+that do a task (the drum clean by Cotton 90), and a finished cycle of one logs it (0.5.9). The
+**Maintenance due** binary sensor is on while a task is due. The cycle total only goes up; correct
+it here if needed.
 
 ## Profiles
 

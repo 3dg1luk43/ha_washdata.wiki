@@ -16,26 +16,23 @@ A washer, dryer or dishwasher heats water or air for an hour or more. The plug c
 
 ## 2. Choose the right entity
 
-In the setup dialog, pick the plug's **power** sensor (unit W). Not the energy counter (kWh), not
-current (A).
+In the setup dialog, pick the plug's **power** sensor (unit W or kW). Not the energy counter (kWh), not
+current (A). From 0.5.9 setup refuses an energy counter, and Settings flags one already in use.
 
 **Two power entities that look the same (Matter, Eve Energy):** some plugs added through Matter
 show every entity twice. One stays at 0 W. Pick the one whose value changes while the appliance
 runs, and delete the stale one in Home Assistant so it cannot be picked by mistake.
 
-**Your sensor reports kW:** WashData reads the value as watts, so 2.1 kW looks like 2.1 W and no
-cycle ever starts. Changing the unit in the entity settings only changes the display. Create a
-template sensor in watts and use that:
+**Your sensor reports kW:** from 0.5.9 WashData converts kW to watts itself, so pick it as it is.
+On 0.5.8 and older it read 2.1 kW as 2.1 W and no cycle started: create a template sensor in watts
+there (Settings > Devices & services > Helpers > Create helper > Template > Template a sensor, state
+`{{ states('sensor.washer_power_kw') | float(0) * 1000 }}`, unit W, device class Power).
 
-```yaml
-template:
-  - sensor:
-      - name: "Washer power W"
-        unit_of_measurement: "W"
-        device_class: power
-        state_class: measurement
-        state: "{{ (states('sensor.washer_power_kw') | float(0) * 1000) | round(1) }}"
-```
+**Your plug only has an energy counter (kWh):** WashData needs power. Create a **Derivative**
+helper from the counter (Settings > Devices & services > Helpers > Create helper > Derivative
+sensor; source: the kWh counter, time unit: hours). It reports kWh/h, which is kW, and from 0.5.9
+WashData reads it as watts. It updates only as often as the counter does, so short programs are
+harder to tell apart.
 
 **Optional energy counter:** if the plug also has a kWh counter, set it as **Energy Meter Entity**
 (Settings). Cycle energy is then read from the counter, which is more accurate on a slow plug.

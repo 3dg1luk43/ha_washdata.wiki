@@ -2,7 +2,7 @@
 
 Templates are Home Assistant [blueprints](https://www.home-assistant.io/docs/automation/using_blueprints/)
 for WashData (0.5.9+). Each one becomes a normal Home Assistant automation: you can edit it, switch it
-off, and see its traces like any other. WashData itself never switches anything; the automation does.
+off, and see its traces like any other. The automation does the switching.
 
 > [!IMPORTANT]
 > The template library is downloaded from GitHub, so it **only works with online features on**

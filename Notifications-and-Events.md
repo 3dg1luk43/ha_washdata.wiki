@@ -31,11 +31,14 @@ For custom sounds, TTS, lights or conditions, build a Home Assistant automation.
 **Automations** tab lists this device's automations, creates a new one with a WashData trigger
 already filled in, and installs ready-made [[Automation-Templates]].
 
-**Device triggers:** in Home Assistant's automation editor, pick **Device** as the trigger and your
-WashData device: cycle started, cycle finished, cycle ended (any reason, false starts included),
-anti-wrinkle started, cycle stalled, unload pending. The trigger carries `trigger.program`,
-`trigger.status`, `trigger.duration` (seconds), `trigger.energy_kwh`, `trigger.power_entity` and
-`trigger.switch_entity` (the plug's switch).
+**WashData triggers:** 18 of them: cycle started, program recognised, phase started, finishing soon,
+cycle running long, cycle paused, cycle resumed, cycle stalled, cycle finished, cycle ended (any
+reason, false starts included), anti-wrinkle started, still tumbling, unload pending, unloaded, state
+changed, maintenance due, cycle milestone reached, pump stuck. Cycle stalled fires only on washers,
+washer-dryers and dryers. Pick them under **Device** in Home Assistant's automation editor, or as `trigger: ha_washdata.<type>` with a device target. Every
+trigger carries `trigger.program` (empty until a program is recognised), `trigger.device_name`,
+`trigger.power_entity` and `trigger.switch_entity` (the plug's switch); cycle finished and cycle
+ended add `trigger.status`, `trigger.duration` (seconds) and `trigger.energy_kwh`.
 
 ```yaml
 alias: Washer done (device trigger)
@@ -47,7 +50,7 @@ triggers:
 actions:
   - action: notify.mobile_app_pixel
     data:
-      message: "{{ trigger.program }} done after {{ (trigger.duration / 60) | round(0) }} min."
+      message: "{{ trigger.program or 'Cycle' }} done after {{ (trigger.duration / 60) | round(0) }} min."
 ```
 
 **Simple "is it done":** use `binary_sensor.<device>_running`. It stays on through soaks, pauses
@@ -89,9 +92,9 @@ actions:
         {{ (trigger.event.data.cycle_data.energy_wh / 1000) | round(2) }} kWh
 ```
 
-> **Old custom actions** from the removed actions editor still fire. The Automations section offers
+> **Old custom actions** from the removed actions editor still fire. The Automations tab offers
 > **Convert to automation** or **Remove**; after converting, replace `{device}`-style placeholders
-> with `{{ trigger.event.data.* }}`.
+> with templates such as `{{ trigger.device_name }}`.
 
 ---
 
@@ -100,7 +103,7 @@ actions:
 | Notification | When | Sent to | Held in quiet hours |
 | --- | --- | --- | --- |
 | Start | A cycle is confirmed running (plus the peak-rate tip). | Start | no |
-| Live progress | Every Live Update Interval during the cycle. Until a program is recognised: one "No profile matched yet". | Live | no |
+| Live progress | Every Live Update Interval during the cycle. Until a program is recognised: one "No profile matched yet" (only once the device has a program). | Live | no |
 | Pre-End Alert | Once, when time remaining drops below the set minutes and the match is clear. | Finish | yes |
 | Finished | The cycle ends completed or force-stopped. | Finish | yes |
 | Unload reminder | Unload Nag Delay after the end, while the load is still inside (`clean`). | Finish | yes |
@@ -177,8 +180,9 @@ actions:
 
 ## Message placeholders
 
-For the message fields only; automations use `{{ trigger.event.data.* }}`. A placeholder the
-message does not support makes WashData send its default text instead.
+For the message fields only; automations use `{{ trigger.* }}` (WashData triggers) or
+`{{ trigger.event.data.* }}` (events). A placeholder the message does not support makes WashData
+send its default text instead (a cycle timer sends `device: program`).
 
 | Message | Default | Placeholders |
 | --- | --- | --- |
@@ -186,8 +190,8 @@ message does not support makes WashData send its default text instead.
 | Start Message | `{device} started.` | `{device}`, `{program}` (usually `detecting...` this early) |
 | Pre-Complete Message (each live update) | `{device}: Less than {minutes} minutes remaining.` | `{device}`, `{program}`, `{minutes}` (minutes left), `{finish_time}` (estimated finish, e.g. 14:30) |
 | Reminder Message (the Pre-End Alert) | `{device}: about {minutes} minutes left.` | `{device}`, `{program}`, `{minutes}` (the Pre-End Alert setting) |
-| Finish Message | `{device} finished. Duration: {duration}m.` | `{device}`, `{program}` (or `unknown`), `{duration}` (minutes), `{energy_kwh}`, `{cost}`, `{time_finished}` (HH:MM), `{vs_typical}`, `{cycle_count}` (lifetime), `{status}` |
-| Unload reminder (not editable in the panel) | `{device} finished {duration}m ago - laundry is still inside.` | `{device}`, `{duration}` (minutes since the end), `{delay}` |
+| Finish Message | `{device} finished. Duration: {duration} min.` | `{device}`, `{program}` (or `unknown`), `{duration}` (minutes), `{duration_hm}` (1 h 05 min), `{energy_kwh}`, `{cost}`, `{time_finished}` (HH:MM), `{vs_typical}`, `{cycle_count}` (lifetime), `{status}` |
+| Unload reminder (not editable in the panel) | `{device} finished {duration} min ago - laundry is still inside.` | `{device}`, `{duration}` (minutes since the end), `{duration_hm}`, `{delay}` |
 | Milestone Message | `{device} has completed {cycle_count} cycles!` | `{device}`, `{cycle_count}` |
 | Peak-Rate Message | `Running at peak rate ({price}/kWh).` | `{device}`, `{price}` |
 | Cycle timer message | `{device}: {minutes} min timer` | `{device}`, `{program}`, `{minutes}` |
@@ -233,7 +237,8 @@ Fired when a cycle is confirmed running.
 
 ### `ha_washdata_cycle_ended`
 
-Fired once a cycle has ended and been saved, interrupted and force-stopped ones included.
+Fired once for every cycle whose start was announced: interrupted and force-stopped ones included,
+and short blips that are not saved (status `interrupted`, no `id`).
 
 | Field | Value |
 | --- | --- |
@@ -259,7 +264,7 @@ Useful `cycle_data` fields:
 
 ### `ha_washdata_cycle_stalled`
 
-Fired once per stall: a flat standby-level draw longer than the program normally has (30 minutes
+Washers, washer-dryers and dryers only. Fired once per stall: a flat standby-level draw longer than the program normally has (30 minutes
 with no program), for example a washer halted by an unbalanced load. The cycle stays open and
 continues when the machine resumes.
 

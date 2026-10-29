@@ -29,7 +29,8 @@ them on its own.
 
 ### Minimum Power (`min_power`)
 
-Readings below this count as 0 W. Raise it if the plug's idle draw or standby LEDs cause ghost
+The idle floor. Unless you set them, the Start Threshold defaults just above it and the Stop
+Threshold to 60% of it, so on those defaults readings below it do not start a cycle. Raise it if the plug's idle draw or standby LEDs cause ghost
 starts; after 3 ghost cycles in 24 hours WashData suggests a higher value.
 
 ![Minimum Power](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_min_power.png)
@@ -41,6 +42,10 @@ the cycle.
 
 - Raise it if cycles split at pauses (soaks; a dishwasher can sit quiet 20-60 min while drying).
 - Lower it if "finished" arrives long after the machine stopped.
+
+The cycle waits the longer of Off Delay and Min Off Gap. On default settings Min Off Gap is the
+longer one on washers, dryers, washer-dryers and dishwashers, so it usually decides the wait;
+Settings shows a note when it does.
 
 ![Off Delay](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_off_delay.png)
 
@@ -75,7 +80,8 @@ shorter than the gap between back-to-back loads, or they merge.
 ### Start Duration and Start Energy (internal)
 
 Power must stay above the Start Threshold for **Start Duration** (`start_duration_threshold`,
-default 5 s), and the appliance must use **Start Energy** (`start_energy_threshold`, Wh) before the
+default 5 s on washers, washer-dryers and dishwashers, 10 s on pumps, 30 s on others), and the
+appliance must use **Start Energy** (`start_energy_threshold`, Wh) before the
 cycle counts. Raise them if short spikes (a pump check, a button press) start cycles.
 
 ![Start Duration](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_start_duration.png)
@@ -84,7 +90,7 @@ cycle counts. Raise them if short spikes (a pump check, a button press) start cy
 
 ### Min Cycle Duration (`completion_min_seconds`)
 
-A cycle shorter than this (default 600 s) is saved as Interrupted and sends no finish notification.
+A cycle shorter than this (default 600 s; 900 s on dishwashers, 5 s on pumps) is saved as Interrupted and sends no finish notification.
 Lower it if a short real program shows as Interrupted.
 
 ![Min Cycle Duration](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_completion_min_seconds.png)
@@ -120,8 +126,9 @@ matches end cycles too early; lower it if clearly recognised cycles still wait t
 
 A program is a candidate once the cycle has run **Min Duration Ratio**
 (`profile_match_min_duration_ratio`) times its usual length, until **Max Duration Ratio**
-(`profile_match_max_duration_ratio`) times it. Defaults **0.10** and **1.8**: a 60-minute program is
-a candidate from minute 6 to minute 108. Keep Max at 1.8 or higher, or long runs can lose the right
+(`profile_match_max_duration_ratio`) times it. Defaults **0.10** and **1.8**. The lower bound is not
+applied in a running cycle's first 15 minutes, so a 60-minute program is a candidate from the start
+until minute 108. Keep Max at 1.8 or higher, or long runs can lose the right
 program.
 
 ### Labels
@@ -139,8 +146,10 @@ programs were too close, or for a program's first 2 cycles.
 
 ### No-Update Timeout (`no_update_active_timeout`, internal)
 
-If the plug sends nothing for this long during a cycle, WashData assumes it went offline and
-force-stops the cycle. The default 600 s allows for cloud or mesh delays.
+How long the plug may stay silent during a cycle before WashData stops trusting its last reading.
+A cycle silent at low power then ends normally; one silent at high power is force-stopped only well
+past its expected length (4 h past it, or 4 h with no program). The default 600 s allows for cloud
+or mesh delays.
 
 ![No-Update Timeout](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_watchdog.png)
 
@@ -155,7 +164,7 @@ show "finished" while you unload.
 cycles that now clearly match and rebuilds program curves. Cycles are always kept. The other timing
 and debug settings rarely need changing.
 
-## Dryers and dishwashers
+## Dryers, dishwashers and other extras
 
 | Setting | What it does, which way to turn it |
 |---|---|
@@ -164,8 +173,8 @@ and debug settings rarely need changing.
 | Max Pulse Gap (`anti_wrinkle_idle_timeout`) | Longest quiet between pulses (default 120 s). Set it above your dryer's longest gap. |
 | Anti-Crease Finalize Ratio (`anti_crease_finalize_ratio`) | Share of the program's usual length before low-power tumbling counts as the anti-crease tail (default 0.98). Lower it (e.g. 0.75) on load-sensing dryers; keep washers at 0.98, or a wash can end halfway. |
 | Passive-Dry Quiet Release (`dishwasher_end_spike_quiet_release`) | After the expected length, how long a dishwasher must stay quiet (default 600 s) before WashData stops waiting for the final drain. Raise it if a late drain is missed. |
-| Door Opens Automatically At End (`door_opens_at_end`) | For dishwashers that open the door to dry: a door open for the **Door-Open End Dwell** (default 60 s) ends the cycle instead of pausing it. Needs a door sensor. |
-| Enable Delay-Start Detection (`delay_start_detect_enabled`) | Recognises an appliance waiting for a delayed start, so its standby draw is not taken for a cycle. |
+| Door Opens Automatically At End (`door_opens_at_end`) | For dishwashers that open the door to dry: a door open for the **Door-Open End Dwell** (default 60 s) ends the cycle instead of pausing it. Needs a door sensor. Shown for every device type. |
+| Enable Delay-Start Detection (`delay_start_detect_enabled`) | Recognises an appliance waiting for a delayed start, so its standby draw is not taken for a cycle. Shown for every device type. |
 
 Unload reminders are on [[Notifications-and-Events]]; ML Training settings on [[ML-Subsystem]].
 

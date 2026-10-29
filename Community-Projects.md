@@ -31,7 +31,8 @@ driven by WashData's cycle counter, `sensor.<name>_cycle_count`:
 | Filter Cleaning | 50 cycles |
 | Clean Tub | 100 cycles |
 
-The counter only ever rises: deleting a cycle record does not lower it.
+WashData never lowers the counter: deleting a cycle record does not change it. You can correct it
+by hand in **Cycles > Maintenance**.
 
 WashData also has its own simple maintenance reminders and a "Maintenance due" binary sensor; see [[Panel-Walkthrough]].
 

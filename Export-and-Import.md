@@ -20,7 +20,7 @@ Press **Export (choose data)** and tick what to include:
 |---|---|
 | **Profiles (programs)** | per program |
 | **Cycles (run history)** | per cycle, grouped by program |
-| **Reference cycles (imported)** (from the store) | per cycle |
+| **Reference cycles (imported)** (from the store or an earlier file import) | per cycle |
 | **Cycles found in imported power history** | per cycle |
 | **Custom phases**, **Profile groups** | on / off |
 | **Detection & matching settings**, **ML models** | on / off |
@@ -38,7 +38,8 @@ Gap or other plug timing; Quick export carries every setting.
 2. Tick what to import.
 3. Choose:
    - **How to combine**: **Merge (keep mine)** adds items and loses nothing, or **Replace
-     selected** wipes and refills only the ticked categories.
+     selected** replaces the ticked categories from the file. Programs with the same name are
+     overwritten; power-history cycles are always added, never wiped.
    - **Where should imported cycles go?**: **Reference (shape only)** (default) helps matching
      but never counts in your statistics. **Real history (counts in stats)** is for moving an
      appliance to a new install.
@@ -51,9 +52,11 @@ Good to know:
 - An import never changes this device's power sensor, door sensor, switch or other linked
   entities. Set those on the target device yourself.
 - A file from a **different appliance type** imports programs and cycles as reference data only.
+  Exports of the removed Air Fryer and Bread Maker types count as Other (Advanced).
   Settings, ML models, power-history cycles and real history are greyed out.
-- **HA diagnostics files work too** (Settings > Devices & services > WashData > your device >
-  **Download diagnostics**), so the file you attach to a bug report doubles as a transfer file.
+- **HA diagnostics files import too** (Settings > Devices & services > WashData > your device >
+  **Download diagnostics**), but phase names and notification targets are redacted in them. Use an
+  export to move a device.
 
 ## Undo an import
 
@@ -68,8 +71,8 @@ Both are administrator-only.
 
 | Service | Does |
 |---|---|
-| `ha_washdata.export_config` | Writes the device's full export to `path`, or to `/config/ha_washdata_export_<entry_id>.json` if you give none. |
-| `ha_washdata.import_config` | Replaces the device's data with the file at `path`, like a full restore. Can be undone in the panel. |
+| `ha_washdata.export_config` | Writes the full export of the device (`device_id`) to `path`, or to `/config/ha_washdata_export_<entry_id>.json` if you give none. Never overwrites an existing file at `path`. |
+| `ha_washdata.import_config` | Replaces the device's data with what the file at `path` carries, like a full restore; data the file does not carry is kept. Can be undone in the panel. |
 
 A `path` must be in a folder Home Assistant allows (`allowlist_external_dirs`). Avoid
 `/config/www`: files there are public.

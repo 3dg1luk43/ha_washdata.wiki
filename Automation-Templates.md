@@ -6,7 +6,7 @@ off, and see its traces like any other. The automation does the switching.
 
 > [!IMPORTANT]
 > The template library is downloaded from GitHub, so it **only works with online features on**
-> (gear menu > Online & Community). With them off, the Automations tab shows a button to turn them on.
+> (gear menu > Online & Community). With them off, the Automations tab shows administrators a button to turn them on.
 
 The templates live in their own repository,
 [washdata-automations](https://github.com/3dg1luk43/washdata-automations).
@@ -16,15 +16,15 @@ The templates live in their own repository,
 Open the panel's **Automations** tab and pick your appliance. Templates that suit its type are listed,
 each with its author.
 
-- **Add to (appliance)** (administrators): installs the template, creates the automation with your
-  appliance filled in, and opens it in Home Assistant's editor so you can check the settings and save.
+- **Add to (appliance)** (administrators): installs the template, creates and saves the automation
+  for your appliance with the default settings, and opens it in Home Assistant's editor to adjust.
 - **Set up in Home Assistant** (templates with a setting that has no default, such as which light to
   use): installs it and opens Home Assistant's blueprint list; pick it there and fill in the form.
 - **Details:** the full description, what you can set, the YAML, and links to GitHub and My Home
   Assistant.
 
-New templates appear without a WashData update. A template you installed earlier keeps working;
-re-import it from Home Assistant's blueprint list to get a newer version.
+New templates appear without a WashData update. A template you installed earlier keeps working; a
+different copy shows **Other version installed**, and its button offers to replace it.
 
 ## Available now
 

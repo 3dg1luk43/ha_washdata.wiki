@@ -63,7 +63,8 @@ WashData uses at most one reading every 2 s on washers, washer-dryers and dishwa
 
 ## 4. Standby, displays and power-off
 
-- **Minimum Power** (default 2 W): readings below it count as 0 W. Raise it only if the plug
+- **Minimum Power** (default 2 W): the idle floor; unless you set them, Start and Stop Threshold
+  default from it, so on those defaults readings below it do not start a cycle. Raise it only if the plug
   itself reports a phantom load when the appliance is off.
 - **Display left on:** many appliances draw a few watts after the program ends. WashData shows
   `idle` then, and `off` only when it is really off. It learns the standby level from your
@@ -82,7 +83,8 @@ that can safely lose power mid-cycle.
 ## 6. Check it works
 
 Open the panel's **Overview** while the appliance runs. The live power should follow the plug's own
-value within a few seconds. If it stays at 0 W, you picked the wrong entity; if it moves in large
+value within a few seconds (up to 30 s on dryers and other types that take one reading every
+30 s). If it stays at 0 W, you picked the wrong entity; if it moves in large
 steps minutes apart, the plug reports too rarely.
 
 See also: [[FAQ]], [[Settings-Visual-Guide]].

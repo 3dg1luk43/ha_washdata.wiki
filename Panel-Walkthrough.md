@@ -3,8 +3,8 @@
 A quick tour of the WashData panel (sidebar > **WashData**). The device bar at the top switches
 appliances; **+ Add device** adds one. Settings are explained on [[Settings-Visual-Guide]].
 
-Tabs: **Overview**, **Cycles**, **Profiles**, **Settings**, **Playground**, **Store**, **Advanced**.
-Read-only users see the first three. The gear icon opens **Preferences**; admins also get **Logs**
+Tabs: **Overview**, **Cycles**, **Profiles**, **Settings**, **Automations**, **Playground**, **Store**,
+**Advanced**. Read-only users see Overview, Cycles, Profiles and Automations. The gear icon opens **Preferences**; admins also get **Logs**
 (the last 500 WashData log lines).
 
 ---
@@ -67,7 +67,8 @@ Imported). Hover the **Flags** icons for detail; a cost with a dotted underline 
 
 Log servicing and get reminded every N cycles; add your own tasks (every N cycles and/or N days) and
 log them done in one click, or let a program do it: under **Done automatically** tick the programs
-that do a task (the drum clean by Cotton 90), and a finished cycle of one logs it (0.5.9). The
+that do a task (the drum clean by Cotton 90), and a finished cycle of one logs it when its label is confident or you picked
+the program (0.5.9). The
 **Maintenance due** binary sensor is on while a task is due. The cycle total only goes up; correct
 it here if needed.
 
@@ -78,8 +79,8 @@ it here if needed.
 - **Programs you have not created yet**: when recent unlabelled cycles look like one program, a
   banner offers **Create profile** with one of them preselected.
 - **+ New Profile**, **+ New Group** (near-identical programs, e.g. same wash at another
-  temperature, so matching can tell them apart), **Rebuild Envelopes**. A device with no programs
-  gets **Browse community setups**.
+  temperature, so matching can tell them apart), **Rebuild Envelopes**. A new device with no programs
+  and no cycles gets **Browse community setups** while online features are on.
 - **Phase Catalog** subtab: the named phases; add your own or reset an edited built-in.
 
 Open a profile:
@@ -102,8 +103,8 @@ Open a profile:
 
 - **Basic / Advanced**: Basic shows the essentials (name, type, power sensor, Minimum Power, Off
   Delay, energy price, notifications, quiet hours); Advanced shows everything.
-- **Show internal settings** (Advanced) reveals low-level tuning such as sampling, watchdog and
-  match cadence. One with its own value, a conflict or a suggestion shows anyway; search always
+- **Show internal settings** (Advanced) reveals low-level tuning such as start debounce, watchdog
+  and match cadence. One with its own value, a conflict or a suggestion shows anyway; search always
   finds it.
 - **Suggestions**: a pill on the field shows the value and what it changes. **Use** stages it, or
   stop suggesting it. The banner has **Show only**, **Apply all** (previews every change, old to new,
@@ -114,6 +115,13 @@ Open a profile:
   **Settings history** lists every change. Leaving with unsaved changes asks first.
 
 ![Settings - Notifications section](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/settings_notifications.png)
+
+## Automations
+
+Lists the automations that use this device, each with a link into Home Assistant's editor, and
+starts a new one from a WashData trigger. The template library installs ready-made
+[[Automation-Templates]] (needs online features). Everyone can browse; creating and installing is
+for admins. Old custom actions from the removed actions editor can be converted or removed here.
 
 ## Playground
 
@@ -142,7 +150,7 @@ shared reference cycles, or **Download this setup** for your model. See [[Commun
 - **Export / Import**: export everything or chosen data; import picks what to take. **Undo last
   import** (admins) restores what the last import replaced. See [[Export-and-Import]].
 - **Import power history**: recover cycles from before WashData, from a file or the recorder.
-- **ML Training**: status, the two switches, schedule, **Train now**, **Reset to built-in models**.
+- **ML Training**: status, the two switches, **Train now**, **Reset to built-in models**.
   It trains only the projected-energy model. See [[ML-Subsystem]].
 
 ## Preferences (gear icon)

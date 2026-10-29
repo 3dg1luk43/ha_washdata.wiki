@@ -12,7 +12,7 @@ pip install -r requirements-dev.txt
 ```
 
 `requirements-dev.txt` pins `pytest-homeassistant-custom-component`, which brings a matching Home
-Assistant core and every pytest plugin the suite uses. The integration itself depends on NumPy only.
+Assistant core and the pytest plugins; the file adds the rest the suite uses (hypothesis, filelock). The integration itself depends on NumPy only.
 
 ## Run the tests
 

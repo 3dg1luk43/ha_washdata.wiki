@@ -47,7 +47,7 @@ It exits with the number of failed checks, and each failure prints the command t
 |---|---|
 | Build artifacts | panel and card bundles current; WS types and `docs/WS_API.md` current; docs check passes; matcher baseline current (warning only) |
 | Version | `manifest.json` version, top `CHANGELOG.md` heading and `--tag` agree |
-| Translations | `strings.json` == `translations/en.json`; every shipped JSON parses; no leading/trailing whitespace; `{placeholders}` match English (HA and panel) |
+| Translations | `strings.json` == `translations/en.json`; every shipped JSON parses; no leading/trailing whitespace; `{placeholders}` match English (HA; panel drift is a warning) |
 | Code | Python compiles; panel and card JS parse; panel render smoke test |
 | Tests | fast suite; `--full` adds slow, E2E and minified E2E |
 | Hygiene | the bundles are tracked by git; uncommitted changes (warning only) |

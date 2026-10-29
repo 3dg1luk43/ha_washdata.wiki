@@ -25,6 +25,7 @@ program and tells you how long is left. Install and first setup are in the
 | :--- | :--- |
 | [[Settings-Visual-Guide]] | What each setting does, with graphs |
 | [[Notifications-and-Events]] | Push notifications, automations, event payloads |
+| [[Automation-Templates]] | Ready-made automations for your appliance |
 | [[Community-Store]] | Adopting or sharing a setup for your model |
 | [[Export-and-Import]] | Backup, transfer, undo an import |
 | [[Community-Projects]] | Projects that work with WashData |

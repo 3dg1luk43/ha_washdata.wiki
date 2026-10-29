@@ -1,7 +1,7 @@
 # ML Subsystem (experimental, gated)
 
 Optional NumPy-only models that sit next to the normal detection and matching code and never
-replace it. Everything is off by default; with it off, WashData behaves as if `ml/` did not exist.
+replace it. The two device options are off by default; with them off, no model reaches a live decision.
 No dependency beyond NumPy, `ml/` included.
 
 ## Flags
@@ -12,24 +12,24 @@ No dependency beyond NumPy, `ml/` included.
 | `ENABLE_ML_TRAINING` | build flag | on | Allows on-device training and the `trigger_ml_training` service. |
 | `ml_training_enabled` | device option ("Learn from this machine") | off | Training checks once a day at 02:00, at most weekly, from 30 cycles (fixed since 0.5.9). |
 | `enable_ml_models` | device option ("Apply smart models during a cycle"), read via `ml_models_enabled(options)` | off | Lets ML reach live decisions. |
-| `ENABLE_ML_END_GUARD`, `ENABLE_ML_REMAINING_TIME` | build flags | off | Keep two consumers off whatever the device option says. |
+| `ENABLE_ML_END_GUARD` | build flag | off | Keeps the end guard off whatever the device option says. |
 
 ## Live consumers
 
 | Consumer | Model | Status |
 |---|---|---|
 | Projected energy | `total_energy` regressor | Live when `enable_ml_models` is on and a model is promoted; otherwise the envelope estimate in `progress.py`. |
-| Terminal-drop fast finish | none, pure statistics | Shorten-only: closes an anomalously early drop to 0 W on a familiar cycle. Dishwashers get it without the option once a program is committed. |
+| Terminal-drop fast finish | none, pure statistics | Shorten-only: closes an anomalously early drop to 0 W on a familiar cycle. Dishwashers get it without the option once a program is committed and unambiguous, or picked by hand. |
 | End guard | `end` classifier (shipped baseline) | Frozen off: in replays it prevented no early end and made washer ends about 5 min later. Defer-only, at most 30 min. |
-| Remaining-time blend | `remaining_time` regressor | Frozen off: worse than the standard estimate on 7 of 8 installs. |
 
 The panel's `ml_health` score uses the shipped `quality` baseline through `resolve_scorer` and is
 not gated on `enable_ml_models`. It is display only.
 
 Removed in 0.5.8, with their stored state (storage v17): the early match commit and its
 `live_match` model (31% of early picks wrong), the quality gate (never fired where it could act),
-the matcher weight tuner (never improved a real install), on-device training of `end`, `quality`
-and `remaining_time`, and the ML-calibrated suggestions. Do not re-add one without a replay that
+the matcher weight tuner (never improved a real install), on-device training of `end` and `quality`,
+the `remaining_time` regressor and its blend (worse than the standard estimate on 7 of 8 installs),
+and the ML-calibrated suggestions. Do not re-add one without a replay that
 beats what it replaced.
 
 ## Training and promotion
@@ -47,13 +47,13 @@ beats what it replaced.
 
 All ML inference goes through `ml/engine.py`, so a trained model is actually used:
 
-- `resolve_scorer(capability, store)`: a classifier callable, the on-device spec if there is one,
-  else the embedded baseline (`end`, `quality`).
+- `resolve_scorer(capability)`: the shipped baseline's scoring callable (`end`, `quality`), or
+  `(None, None)`.
 - `resolve_regressor(capability, store)`: a regressor callable, `(None, None)` until one is promoted
   (no regression baseline ships).
 
-Features come from `feature_extraction.py`. `trainer.py` holds the logistic scoring and the ridge
-fit.
+Features come from `feature_extraction.py`. `trainer.py` holds the ridge fit and regression scoring;
+each baseline module scores itself.
 
 ## Files and the lab contract
 

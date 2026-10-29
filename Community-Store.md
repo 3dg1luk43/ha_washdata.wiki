@@ -24,7 +24,7 @@ Other switches there:
 | Switch | What it does |
 |---|---|
 | **Show my name on what I share** | Off by default: your uploads carry no name. |
-| **Show contributor names** | Shows "by ..." on catalog entries and recordings. |
+| **Show contributor names** | Shows "by ..." on community appliances and "Shared by ..." on recordings in the Store tab. |
 | **Refresh catalog** | The brand and model lists are cached for up to an hour. Refresh to see entries just added. |
 
 To turn it all off, use the same switch. Programs you already downloaded stay.
@@ -36,8 +36,8 @@ Do this per device, in **Settings > Basic > Device info**:
 1. **Appliance Brand**: start typing; the field searches the catalog.
 2. **Appliance Model**: pick from that brand's models.
 
-Not listed? The **+** button opens the store website to add it. Then press **Refresh catalog** so
-the panel sees it straight away.
+Not listed? The **+** button opens the store website to add it; when you save it there, the panel
+selects the new appliance for this device by itself.
 
 Once connected, administrators can also **Confirm this appliance** (a new catalog entry is
 approved after 5 confirmations by default) and **Rate quality** under the model field.
@@ -63,14 +63,15 @@ energy price. Leave it off unless you have the exact same model.
 
 ### What happens to downloaded recordings
 
-- **Checked first.** A recording needs at least 30 readings, no gap over 15 minutes and a
-  plausible length. Ones that fail are skipped and the message says how many.
+- **Checked first.** A recording needs at least 30 readings, no gap over 15 minutes (or a
+  tenth of the run, if that is longer) and at most 6 hours. Ones that fail are skipped and the message says how many.
 - **No duplicates.** A recording you already have, under any program name, is skipped. Downloading
   the same setup again adds only what is new.
 - **Matching only.** Downloads never count in your statistics, energy or cycle count, and cannot
   be edited.
-- **Your cycles win.** Once a program has cycles of your own, its template comes from them, never
-  from a download.
+- **Your cycles win.** Once a program has cycles of your own, its reference shape comes from yours,
+  not from a download. Downloads still help shape its curve unless you untick them under **Cycles
+  that shape a program**.
 - **You can see if it fits.** In **Profiles**, an imported program shows **Imported** and
   **Matched N of your cycles** (counted on your device, nothing is sent). A program that never
   matches probably does not fit your machine; delete it.
@@ -93,8 +94,8 @@ Sharing is for administrators, with GitHub connected and the brand and model dec
    **Share N cycle(s)**.
 
 Uploads start as **pending**: others can already see and adopt them, with a tag, and they are
-approved once enough users confirm them. Recordings already in the store are skipped. You can
-delete what you shared on the store website.
+approved once enough users confirm them. Recordings already in the store are skipped. You can delete
+a recording you shared on the store website: **Delete** on its card or in its details.
 
 ## Make a cycle shareable
 
@@ -105,17 +106,18 @@ A cycle can be shared once it is a **reference cycle** labelled with a program. 
 | **Record it** (cleanest) | **Overview > Manual Recording > Start Recording** just before you start the appliance. Press **Stop** when it finishes, then **Process** to save it to a program. Recordings are reference cycles automatically. |
 | **Mark an existing cycle** | In **Cycles**, open a clean finished run and tick **Recorded reference cycle**. |
 
-Reference cycles are always kept and also improve matching on your own device.
+Reference cycles also improve matching on your own device.
 
 ## Privacy
 
 - **Browsing and downloading** send nothing about you or your home. A download adds one to the
   recording's public download counter.
 - **A shared recording** contains the power trace (watts over time), the program name, duration,
-  energy and peak power, the brand and model, and anything you chose to include (description,
-  phase map, settings). No entity ids, location or Home Assistant details.
+  energy, peak and mean power, the sampling interval, the brand and model, and anything you chose to include (description,
+  phase map, settings). No entity ids, location or Home Assistant details. Each recording
+  carries your store account id, which is public even when no name is shown.
 - **Your name** is published only with **Show my name on what I share** on. Recordings shared
-  earlier keep their name unless you delete them on the website.
+  earlier keep their name; delete one on the website to remove it.
 - **Downloads cannot control anything.** They only help WashData recognise programs; adopted
   settings are checked and limited to the thresholds listed above.
 
@@ -130,8 +132,8 @@ Reference cycles are always kept and also improve matching on your own device.
 
 ## Store website
 
-On [the website](https://3dg1luk43.github.io/washdata-store) you can browse, preview power curves
-and download recordings as JSON without an account. Sign in with GitHub to add appliances, rate,
-comment, report content and delete what you shared.
+On [the website](https://3dg1luk43.github.io/washdata-store) you can browse and preview power curves
+without an account. Sign in with GitHub to add appliances, confirm, rate, comment, report
+content and delete recordings you shared. Downloads happen in the integration.
 
 See also: [[Export-and-Import]] for moving data between your own installs.

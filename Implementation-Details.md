@@ -1,7 +1,7 @@
 # Implementation Details
 
 How WashData works inside, for contributors. Module and function names point you to the code;
-constants are quoted with their 0.5.8 value from `const.py`. When this page and the code disagree,
+constants are quoted with their 0.5.9 value from `const.py`. When this page and the code disagree,
 the code wins. Settings are explained in [[Settings-Visual-Guide]], events and attributes in
 [[Notifications-and-Events]].
 
@@ -27,6 +27,7 @@ All paths are under `custom_components/ha_washdata/`.
 | `task_registry.py` | Background jobs with progress, cancel and reconnect-safe results. |
 | `ws_api.py`, `ws_schema.py`, `frontend.py` | WebSocket handlers (permission-checked), their typed contract, panel serving. |
 | `sensor.py`, `binary_sensor.py`, `select.py`, `button.py` | Entities. |
+| `trigger.py`, `device_trigger.py`, `trigger_rules.py`, `blueprint_catalog.py` | Automation triggers and the online template library. |
 | `maintenance.py`, `setup_advisor.py`, `recorder.py`, `intents.py` | Reminder rules, Setup Card guidance, manual recording, the Assist intent. |
 | `store.py`, `store_client.py`, `store_account.py` | Community Store (opt-in). |
 | `diagnostics.py`, `diag_buffer.py`, `log_utils.py`, `options_utils.py` | Diagnostics, 24 h buffers, per-device logger, option normalization. |
@@ -59,6 +60,8 @@ once, labels from that match, saves once and notifies.
 
 `manager._async_power_changed` (a sync callback):
 
+- scales the reading to watts by the sensor's unit (`power_scale`: kW and mW are read as watts) and
+  ignores the readings of an energy counter (kWh) picked as the power sensor.
 - treats `unavailable` / `unknown` as an outage: neither quiet nor activity, the detector waits for
   the plug to report again.
 - records every raw reading in the 24 h diagnostics buffer.
@@ -71,7 +74,7 @@ All interval math runs in UTC, so a daylight-saving change cannot split or short
 time is for display and quiet hours only.
 
 The watchdog (`_watchdog_check_stuck_cycle`) injects 0 W keepalives when a plug goes silent at low
-power, so the end timers keep counting. It force-stops a cycle that stops reporting for too long, a
+power, so the end timers keep counting. It force-stops a cycle silent at high power past expected + 4 h, a
 matched cycle past 3x its expected length and over 4 h, and an unmatched one past a per-device
 ceiling (6 h for washers).
 
@@ -125,7 +128,8 @@ the next cycle.
 
 **Start.** Start Threshold to begin, Stop Threshold to stay on; Stop must be below Start (saving a
 pair that breaks this is refused). `starting -> running` needs time above Start >= Start Duration
-(5 s) and energy since idle >= Start Energy (per device). A false start returns to the state it began
+(5 s on washers, washer-dryers and dishwashers, 10 s pumps, 30 s others) and energy since idle >=
+Start Energy (per device). A false start returns to the state it began
 in, so a blip during `finished` or `clean` keeps Clean and the unload reminder. A standby that keeps
 poking above Start shows `starting` only once it has used half the start energy.
 
@@ -160,7 +164,10 @@ pauses.
    washer and washer-dryer max(180 s, half the Min Off Gap), at most 600 s; others 120 s. Keeps the
    quiet tail, capped at what the program can reach.
 2. **Fallback timeout** (`TIMEOUT`). Quiet for max(Off Delay, Min Off Gap), and the last Off Delay
-   window holds at most End Energy (0.05 Wh) or is a flat standby. Two shorten-only rules:
+   window holds at most End Energy (0.05 Wh) or is a flat standby. A flat standby just under Stop ends
+   after that wait; one far under Stop waits 2 h (dryers 42 min). On dryers a tumble pulse of at most
+   30 s and at most the Anti-Wrinkle Max Power does not restart the quiet time (#474). Two
+   shorten-only rules:
    - *Pause catalogue*: with an unambiguous match and 3+ traced cycles, wait 1.25x the longest pause
      the program ever resumed from at this point, never less than Off Delay.
    - *Past the end*: once programme time passes expected x1.05 (washers x0.90), wait max(Off Delay,
@@ -187,7 +194,7 @@ pauses.
 8. **Force stop and Stop.** The 8 h cap and the watchdog give `FORCE_STOPPED`; the Stop button gives
    `USER` (completed).
 
-A cycle under 150 s or under the Completion Minimum (600 s; dishwasher 900 s) is `interrupted` and
+A cycle under 150 s or under the Min Cycle Duration (600 s; dishwasher 900 s) is `interrupted` and
 sends no finish notification. Rules that do not keep the tail snap the end back to the last active
 reading.
 
@@ -229,8 +236,8 @@ of all: build new gates on the margin.
 
 **Live switching** (`match_rules.decide_switch`) on the displayed program:
 
-- First commit: the same winner, confidence >= 0.35, for Match Persistence
-  (3) matches in a row; twice as many when ambiguous.
+- First commit: the same winner, confidence >= 0.35, for 3 matches in a row
+  (match persistence); twice as many when ambiguous.
 - Switch: at once when the margin is over 0.12 and the challenger beats the current program; else
   after persistence with a lead over 0.05 (or a rising trend when ambiguous).
 - Back to `detecting...`: under 0.35 for persistence matches, or every
@@ -301,19 +308,19 @@ an overrunning cycle on the right phase. Phases do not affect detection, matchin
 - `select_clean_cycles` drops mis-detected cycles first (started mid-stream, cut off, fragmented,
   force-stopped).
 - `SuggestionEngine` suggests Watchdog Interval, No-Update Timeout, Off Delay and Match Interval from
-  the report cadence; Min and Max Duration Ratio from program lengths; Min Power, Completion Minimum
+  the report cadence; Min and Max Duration Ratio from program lengths; Minimum Power, Min Cycle Duration
   and Min Off Gap from clean cycles; Stop and Start Threshold and End Energy from replays; a Stop
   Threshold floor when cycles end on a standby above it.
 - `learning._apply_suggestions_and_notify` keeps one only if it moves the value by 8% or a per-unit
   floor (0.3 W, 5 s, 0.02, 1 count), and not within 3 cycles of an Apply.
 - `reconcile_suggestions` keeps coupled values valid together, adding cascade entries in a fixpoint
-  loop: Start > Stop, Min Power <= Stop, Off Delay <= Min Off Gap, No-Update Timeout > Watchdog,
+  loop: Start > Stop, Minimum Power <= Stop, Off Delay <= Min Off Gap, No-Update Timeout > Watchdog,
   Power-Off < Stop, anti-wrinkle max > Start, pump-stuck < No-Update Timeout, min
   ratio < max ratio, a reachable End Energy.
 - Never suggested: a threshold at or below the resting draw, a muted setting, a Max Duration Ratio
   below 1.8, the value already in force.
-- The panel's `_SETTING_CONFLICTS` checks hand edits (including Unmatch < Match <= Learning <=
-  Auto-label) and blocks saving while one is broken.
+- The panel's `_SETTING_CONFLICTS` checks hand edits (including Match <= Learning and Match <=
+  Auto-label) and does not save the fields involved while one is broken.
 
 ## Persistence
 
@@ -339,7 +346,7 @@ with the same name plus a suffix: `.active` (in-flight snapshot, so a restart re
 - `iter_evidence_cycles()`: only what the user lets shape a profile. Used by the envelope build, the
   template pool, sample-cycle selection and `has_real_profiles`. Never gate a lookup or clean-up on it.
 
-**Migrations.** Identity in `entry.data`, tunables in `entry.options`; config schema 3.11 via
+**Migrations.** Identity in `entry.data`, tunables in `entry.options`; config schema 3.12 via
 `async_migrate_entry`, storage v1 to v17 via `WashDataStore._async_migrate_func`. Both deterministic,
 idempotent, and never drop cycles, labels or corrections.
 

@@ -43,8 +43,8 @@ actions:
 ```
 
 Do not trigger on the state sensor turning `off`: after a cycle it goes to `finished`, `clean` or
-`idle` first. For the program, duration, energy or cost in the message, trigger on the
-`ha_washdata_cycle_ended` event instead. Everything else is on [[Notifications-and-Events]].
+`idle` first. For the program, duration or energy in the message, use WashData's **Cycle finished**
+trigger; for the cost or the full cycle data, the `ha_washdata_cycle_ended` event. Everything else is on [[Notifications-and-Events]].
 
 ## How does WashData decide a cycle has ended?
 
@@ -58,16 +58,16 @@ Do not trigger on the state sensor turning `off`: after a cycle it goes to `fini
    pauses.
 
 Special cases: a dishwasher waits for its final pump-out; a dryer or washer with anti-wrinkle
-shows `anti_wrinkle` while the drum tumbles after the end; an appliance that stops on its standby
-draw shows `paused` (Stalled) and continues when it resumes.
+shows `anti_wrinkle` while the drum tumbles after the end; a washer, washer-dryer or dryer that stops on
+its standby draw shows `paused` (Stalled) and continues when it resumes.
 
 How a cycle is stored:
 
 | Status | When |
 | :--- | :--- |
-| completed | it ended normally (state `finished`) |
-| interrupted | shorter than **Min Cycle Duration** (10 min by default), or a recognised program lost power long before its usual end. No "finished" notification. |
-| force stopped | you pressed **Force End**, the plug stopped reporting for the **No-Update Timeout**, or it ran over 8 hours |
+| completed | it ended normally (state `finished`), or you pressed **Force End** |
+| interrupted | shorter than **Min Cycle Duration** (10 min by default, 15 min for dishwashers), or a recognised program lost power long before its usual end. No "finished" notification. |
+| force stopped | the plug went silent mid-cycle far longer than the program runs, it ran over 8 hours, or the watchdog ended a stuck cycle |
 
 ## The cycle ends too late or too early
 
@@ -91,8 +91,9 @@ switched off.
 
 ## Does WashData send my data anywhere?
 
-No. Everything runs inside Home Assistant. The only online feature is the optional
-[[Community-Store]], off by default.
+No. Everything runs inside Home Assistant. The only online features are the optional
+[[Community-Store]] and the [[Automation-Templates]] library, both off until you turn on online
+features.
 
 ## How do I back up a device?
 

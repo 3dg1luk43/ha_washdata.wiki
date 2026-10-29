@@ -147,7 +147,9 @@ programs were too close, or for a program's first 2 cycles.
 ### No-Update Timeout (`no_update_active_timeout`, internal)
 
 How long the plug may stay silent during a cycle before WashData stops trusting its last reading.
-A cycle silent at low power then ends normally; one silent at high power is force-stopped only well
+A cycle silent at low power keeps getting keepalive readings, so it ends by its normal rules; only a
+low-power wait silent for over an hour (longer for dishwashers, a matched cycle still inside its
+length, or a verified pause) is force-stopped. One silent at high power is force-stopped only well
 past its expected length (4 h past it, or 4 h with no program). The default 600 s allows for cloud
 or mesh delays.
 

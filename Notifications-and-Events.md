@@ -38,7 +38,9 @@ changed, maintenance due, cycle milestone reached, pump stuck. Cycle stalled fir
 washer-dryers and dryers. Pick them under **Device** in Home Assistant's automation editor, or as `trigger: ha_washdata.<type>` with a device target. Every
 trigger carries `trigger.program` (empty until a program is recognised), `trigger.device_name`,
 `trigger.power_entity` and `trigger.switch_entity` (the plug's switch); cycle finished and cycle
-ended add `trigger.status`, `trigger.duration` (seconds) and `trigger.energy_kwh`.
+ended add `trigger.status`, `trigger.duration` (seconds), `trigger.energy_kwh` and
+`trigger.cycle_id` (the stored cycle; empty when nothing was stored). `ha_washdata.delete_cycle`
+(`device_id`, `cycle_id`) deletes one stored cycle, e.g. a short interrupted run (0.6.0).
 
 ```yaml
 alias: Washer done (device trigger)
@@ -151,7 +153,7 @@ Messages: see [placeholders](#message-placeholders). Icon, colour, tap target an
 | Pre-End Alert | 0 (off) | Minutes before the estimated end for the one-time alert. |
 | Live Update Interval | 300 s | How often live progress refreshes (minimum 30 s). |
 | Live Overrun % Before Alert | 20 % | Extra live updates allowed when a cycle runs long; then they stop until the finish. |
-| Use Live Chronometer | off | Android: ticking countdown to the estimated finish, shown next to the text. Use `{finish_time}` in the Pre-Complete Message so the text names the finish time instead of a second countdown. |
+| Use Live Chronometer | off | Android: ticking countdown to the estimated finish, shown next to the text. Use `{finish_time}` in the Live Update Message so the text names the finish time instead of a second countdown. |
 | Keep Live Notification On Tap | off | Android: a tap does not dismiss it. |
 | Auto-Dismiss After | 0 | Seconds until a notification disappears; 0 keeps it. |
 | Cycle Timers | none | Notifications at set minutes into a cycle ("add softener"). With Auto-pause the cycle pauses and the notification gets a Resume button. |
@@ -188,8 +190,8 @@ send its default text instead (a cycle timer sends `device: program`).
 | --- | --- | --- |
 | Notification Title | `WashData: {device}` | `{device}` |
 | Start Message | `{device} started.` | `{device}`, `{program}` (usually `detecting...` this early) |
-| Pre-Complete Message (each live update) | `{device}: Less than {minutes} minutes remaining.` | `{device}`, `{program}`, `{minutes}` (minutes left), `{finish_time}` (estimated finish, e.g. 14:30) |
-| Reminder Message (the Pre-End Alert) | `{device}: about {minutes} minutes left.` | `{device}`, `{program}`, `{minutes}` (the Pre-End Alert setting) |
+| Live Update Message (each live update) | `{device}: Less than {minutes} minutes remaining.` | `{device}`, `{program}`, `{minutes}` (minutes left), `{finish_time}` (estimated finish, e.g. 14:30) |
+| Pre-End Alert Message (the one-time alert) | `{device}: about {minutes} minutes left.` | `{device}`, `{program}`, `{minutes}` (the Pre-End Alert setting) |
 | Finish Message | `{device} finished. Duration: {duration} min.` | `{device}`, `{program}` (or `unknown`), `{duration}` (minutes), `{duration_hm}` (1 h 05 min), `{energy_kwh}`, `{cost}`, `{time_finished}` (HH:MM), `{vs_typical}`, `{cycle_count}` (lifetime), `{status}` |
 | Unload reminder (not editable in the panel) | `{device} finished {duration} min ago - laundry is still inside.` | `{device}`, `{duration}` (minutes since the end), `{duration_hm}`, `{delay}` |
 | Milestone Message | `{device} has completed {cycle_count} cycles!` | `{device}`, `{cycle_count}` |

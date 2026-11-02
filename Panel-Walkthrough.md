@@ -69,8 +69,9 @@ Log servicing and get reminded every N cycles; add your own tasks (every N cycle
 log them done in one click, or let a program do it: under **Done automatically** tick the programs
 that do a task (the drum clean by Cotton 90), and a finished cycle of one logs it when its label is confident or you picked
 the program (0.5.9). The
-**Maintenance due** binary sensor is on while a task is due. The cycle total only goes up; correct
-it here if needed.
+**Maintenance due** binary sensor is on while a task is due (`due_task_ids` lists them). To tick a
+task off from a dashboard button, an NFC tag or an automation, call `ha_washdata.mark_maintenance_done`
+with `device_id` and `task_id` (0.6.0). The cycle total only goes up; correct it here if needed.
 
 ## Profiles
 

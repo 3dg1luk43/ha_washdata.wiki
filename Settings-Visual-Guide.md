@@ -174,7 +174,7 @@ and debug settings rarely need changing.
 | Max Anti-Wrinkle Power / Max Duration | A pulse above this power (default 400 W) or longer than this (default 60 s) counts as a new cycle. Set the power just above your tumble pulses. |
 | Max Pulse Gap (`anti_wrinkle_idle_timeout`) | Longest quiet between pulses (default 120 s). Set it above your dryer's longest gap. |
 | Anti-Crease Finalize Ratio (`anti_crease_finalize_ratio`) | Share of the program's usual length before low-power tumbling counts as the anti-crease tail (default 0.98). Lower it (e.g. 0.75) on load-sensing dryers; keep washers at 0.98, or a wash can end halfway. |
-| Passive-Dry Quiet Release (`dishwasher_end_spike_quiet_release`) | After the expected length, how long a dishwasher must stay quiet (default 600 s) before WashData stops waiting for the final drain. Raise it if a late drain is missed. |
+| Passive-Dry Quiet Release (`dishwasher_end_spike_quiet_release`) | Once the expected length is reached, how long a dishwasher must have stayed quiet since its last activity (default 600 s, never less than the program's longest recorded drying pause) before WashData stops waiting for the final drain. Raise it if a late drain is missed. |
 | Door Opens Automatically At End (`door_opens_at_end`) | For dishwashers that open the door to dry: a door open for the **Door-Open End Dwell** (default 60 s) ends the cycle instead of pausing it. Needs a door sensor. Shown for every device type. |
 | Enable Delay-Start Detection (`delay_start_detect_enabled`) | Recognises an appliance waiting for a delayed start, so its standby draw is not taken for a cycle. Shown for every device type. |
 

@@ -303,6 +303,7 @@ Useful attributes:
 | `sensor.<device>_program` | Once a program is recognised: `active_phase`, `phase_ranges`, `phase_catalog`, `reference_profile` |
 | `sensor.<device>_progress` | `projected_energy_kwh`, `projected_cost` once a projection exists |
 | `sensor.<device>_cycle_count` | `stored_cycles` (the state is the lifetime count) |
+| `sensor.<device>_last_cycle_duration`, `_last_cycle_energy`, `_last_cycle_cost` (diagnostic) | The last finished cycle in min, kWh and your currency (cost unknown without a price): `cycle_id`, `program`, `status`, `started_at`, `ended_at`. An interrupted false start does not replace it; they follow a delete, trim or relabel |
 | `binary_sensor.<device>_maintenance_due` | `due_task_ids`, `due_tasks` |
 | Per-program count sensors (diagnostic) | `average_consumption_kwh`, `average_length_min`, `last_run`, `power_profile` (watts per 15 min, for price planners) |
 

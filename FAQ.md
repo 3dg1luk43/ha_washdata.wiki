@@ -67,7 +67,7 @@ How a cycle is stored:
 | :--- | :--- |
 | completed | it ended normally (state `finished`), or you pressed **Force End** |
 | interrupted | shorter than **Min Cycle Duration** (10 min by default, 15 min for dishwashers), or a recognised program lost power long before its usual end. No "finished" notification. |
-| force stopped | the plug went silent mid-cycle far longer than the program runs, it ran over 8 hours, or the watchdog ended a stuck cycle |
+| force stopped | the plug went silent mid-cycle far longer than the program runs, it ran past the safety stop (8 h, or 1.5 times your longest learned program up to 24 h; 12 h for a washer-dryer; time paused does not count), it held one power level for 4 hours, or the watchdog ended a stuck cycle |
 
 ## The cycle ends too late or too early
 

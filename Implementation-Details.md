@@ -114,7 +114,7 @@ stateDiagram-v2
     ENDING --> FINISHED: an end rule fires
     ENDING --> INTERRUPTED: too short, or terminal drop
     ENDING --> ANTI_WRINKLE: finished with anti-wrinkle on
-    RUNNING --> FORCE_STOPPED: 8 h cap or watchdog
+    RUNNING --> FORCE_STOPPED: duration cap, flat power or watchdog
     ANTI_WRINKLE --> STARTING: burst above max power
     ANTI_WRINKLE --> OFF: idle, or 2 h
     FINISHED --> STARTING: next cycle
@@ -191,7 +191,9 @@ pauses.
 7. **Terminal drop** (`TERMINAL_DROP`, interrupted). A hard drop to about 0 W earlier than the device
    has ever gone quiet, at a familiar power level, closes after 90 s. On for dishwashers with a
    committed, unambiguous or hand-picked program; other devices need ML models enabled.
-8. **Force stop and Stop.** The 8 h cap and the watchdog give `FORCE_STOPPED`; the Stop button gives
+8. **Force stop and Stop.** The duration cap (8 h, or 1.5 x the longest learned programme up to 24 h,
+   measured without user pauses), the flat-power stop (one level for 4 h) and the watchdog give
+   `FORCE_STOPPED`; the Stop button gives
    `USER` (completed).
 
 A cycle under 150 s or under the Min Cycle Duration (600 s; dishwasher 900 s) is `interrupted` and

@@ -258,7 +258,7 @@ Useful `cycle_data` fields:
 | --- | --- |
 | `id`, `max_power` | 12-character cycle id, peak watts |
 | `status` | `completed`, `interrupted` or `force_stopped` |
-| `termination_reason` | `timeout`, `smart`, `user`, `force_stopped` or `terminal_drop` |
+| `termination_reason` | `timeout`, `smart`, `user`, `force_stopped`, `terminal_drop` or `door` (a door held open ended it, "Opening the Door Ends the Cycle"; `user` before 0.6.1) |
 | `profile_name` | Stored program, `null` when unlabelled |
 | `match_confidence` | Match score, 0-1 (not a probability) |
 | `energy_wh` | Energy from the power readings (`energy_meter_wh` too with an external meter) |

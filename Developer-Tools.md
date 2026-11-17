@@ -112,6 +112,8 @@ corpus (gitignored), so most cannot run on a fresh clone; many take `--corpus DI
 | `lead_in_eval.py` | How much of a cycle's start the stored chart misses |
 | `playground_parity_eval.py --mode replay` | Whether a Playground replay decides what the live integration decides (`--mode match`: matcher calls on the same prefix) |
 | `suggestion_loop_eval.py` | "Apply all" repeated per device: fixed point, oscillation, ladder, erased cycles |
+| `suggestion_churn_eval.py` | How often each suggestion comes back over a device's history, replayed in order (`--arm legacy`: the 0.6.0 rules) |
+| `door_end_eval.py` | The door-end bar in Paused: real ends reached vs mid-cycle quiet spells exposed |
 | `terminal_drop_plugpull_eval.py` | Synthetic plug-pull: how fast the terminal-drop finalize closes a cut cycle |
 | `ml_energy_gate_eval.py` | The on-device projected-energy model's promotion gate and error |
 | `advisory_usefulness_eval.py` | Whether the computed profile advisories are worth showing |

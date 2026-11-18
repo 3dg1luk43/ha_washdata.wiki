@@ -31,11 +31,11 @@ For custom sounds, TTS, lights or conditions, build a Home Assistant automation.
 **Automations** tab lists this device's automations, creates a new one with a WashData trigger
 already filled in, and installs ready-made [[Automation-Templates]].
 
-**WashData triggers:** 18 of them: cycle started, program recognised, phase started, finishing soon,
+**WashData triggers:** 19 of them: cycle started, program recognised, running program differs from the selected one, phase started, finishing soon,
 cycle running long, cycle paused, cycle resumed, cycle stalled, cycle finished, cycle ended (any
 reason, false starts included), anti-wrinkle started, still tumbling, unload pending, unloaded, state
 changed, maintenance due, cycle milestone reached, pump stuck. Cycle stalled fires only on washers,
-washer-dryers and dryers. Pick them under **Device** in Home Assistant's automation editor, or as `trigger: ha_washdata.<type>` with a device target. Every
+washer-dryers and dryers. Running program differs from the selected one fires once per cycle when you picked the program by hand and another program clearly fits the cycle better (`trigger.looks_like`, `trigger.margin`; 0.6.1). Pick them under **Device** in Home Assistant's automation editor, or as `trigger: ha_washdata.<type>` with a device target. Every
 trigger carries `trigger.program` (empty until a program is recognised), `trigger.device_name`,
 `trigger.power_entity` and `trigger.switch_entity` (the plug's switch); cycle finished and cycle
 ended add `trigger.status`, `trigger.duration` (seconds), `trigger.energy_kwh` and
@@ -299,7 +299,7 @@ Useful attributes:
 
 | Entity | Attributes |
 | --- | --- |
-| `sensor.<device>_state` | `sub_state` (for example `Stalled`), `current_program_guess`, `cycle_anomaly` (`overrun` past 1.5x the usual length, or `stalled`) with `overrun_ratio`, `envelope_position` (0-1 along the program's curve), `maintenance_due`, `pump_stuck` (pumps) |
+| `sensor.<device>_state` | `sub_state` (for example `Stalled`), `current_program_guess`, `cycle_anomaly` (`overrun` past 1.5x the usual length, or `stalled`) with `overrun_ratio`, `envelope_position` (0-1 along the program's curve), `program_mismatch` and `program_mismatch_looks_like` (a hand-picked program the cycle does not look like, 0.6.1), `maintenance_due`, `pump_stuck` (pumps) |
 | `sensor.<device>_program` | Once a program is recognised: `active_phase`, `phase_ranges`, `phase_catalog`, `reference_profile` |
 | `sensor.<device>_progress` | `projected_energy_kwh`, `projected_cost` once a projection exists |
 | `sensor.<device>_cycle_count` | `stored_cycles` (the state is the lifetime count) |

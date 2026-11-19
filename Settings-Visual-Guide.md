@@ -90,7 +90,7 @@ cycle counts. Raise them if short spikes (a pump check, a button press) start cy
 
 ### Min Cycle Duration (`completion_min_seconds`)
 
-A cycle shorter than this (default 600 s; 900 s on dishwashers, 5 s on pumps) is saved as Interrupted and sends no finish notification.
+A cycle shorter than this (default 300 s on washers and washer-dryers, 900 s on dishwashers, 5 s on pumps, 600 s otherwise) is saved as Interrupted and sends no finish notification.
 Lower it if a short real program shows as Interrupted.
 
 ![Min Cycle Duration](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_completion_min_seconds.png)

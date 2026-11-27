@@ -189,7 +189,7 @@ send its default text instead (a cycle timer sends `device: program`).
 | Message | Default | Placeholders |
 | --- | --- | --- |
 | Notification Title | `WashData: {device}` | `{device}` |
-| Start Message | `{device} started.` | `{device}`, `{program}` (usually `detecting...` this early) |
+| Start Message | `{device} started.` | `{device}`, `{program}` (usually `detecting...` this early), `{finish_time}` (estimated finish, e.g. 14:30: the picked program's length, or `~14:30`, the device's typical run, while no program is known) |
 | Live Update Message (each live update) | `{device}: Less than {minutes} minutes remaining.` | `{device}`, `{program}`, `{minutes}` (minutes left), `{finish_time}` (estimated finish, e.g. 14:30) |
 | Pre-End Alert Message (the one-time alert) | `{device}: about {minutes} minutes left.` | `{device}`, `{program}`, `{minutes}` (the Pre-End Alert setting) |
 | Finish Message | `{device} finished. Duration: {duration} min.` | `{device}`, `{program}` (or `unknown`), `{duration}` (minutes), `{duration_hm}` (1 h 05 min), `{energy_kwh}`, `{cost}`, `{time_finished}` (HH:MM), `{vs_typical}`, `{cycle_count}` (lifetime), `{status}` |

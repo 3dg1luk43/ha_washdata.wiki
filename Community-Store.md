@@ -97,6 +97,11 @@ Uploads start as **pending**: others can already see and adopt them, with a tag,
 approved once enough users confirm them. Recordings already in the store are skipped. You can delete
 a recording you shared on the store website: **Delete** on its card or in its details.
 
+Names are in English so everyone can find them. A new brand, model or program, and a new program's
+description and phase names, take letters A-Z, digits, ordinary punctuation and °; anything else
+(accented letters, other scripts, emoji) is refused with a message naming what to change. A program
+the store already has takes your recording whatever its name.
+
 ## Make a cycle shareable
 
 A cycle can be shared once it is a **reference cycle** labelled with a program. Two ways:
@@ -126,7 +131,7 @@ Reference cycles also improve matching on your own device.
 - After downloading, run your common programs and answer WashData's review prompts. If one keeps
   matching poorly, record your own run of it.
 - Share 2 or 3 clean runs per program, not one.
-- Name programs as on the dial or display: "Cotton 40", "Eco 60".
+- Name programs in English, as on the dial or display: "Cotton 40", "Eco 60".
 - Share temperature or spin variants as separate programs.
 - Include settings only if you changed them for a reason, and phase maps only if you checked them.
 

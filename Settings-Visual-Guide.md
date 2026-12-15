@@ -10,18 +10,23 @@ Plug choice and reporting intervals: [[Smart-Plugs]]. Notification settings:
 
 ## Suggested settings workflow
 
-WashData compares your recorded cycles with your settings and suggests changes. It never applies
-them on its own.
+WashData compares your recorded cycles with your settings and suggests changes to the timing and
+matching settings. It never applies them on its own. It does not suggest the settings that decide
+when a cycle ends (Off Delay, Min Off Gap, End Energy, Minimum Power, Stop and Start Threshold):
+on the recordings such suggestions never prevented a false "done". Two exceptions repair a device
+that is stuck: a **Required fix** raises a Stop Threshold that sits below the standby draw (no cycle
+can end) or lowers a Start Threshold that sits on a steady load's running level (no cycle starts).
+Pumps and Threshold Devices still get an Off Delay suggestion.
 
 1. Run a few cycles. The Overview then shows "N tuning suggestions" (the **Suggested Settings
    Available** sensor counts them too). **Run suggestion analysis** in Settings checks right away.
 2. In **Settings**, a suggested field has a pill with the new value and what it changes. **Show
    only** lists just those fields.
 3. Press **Use** on the ones you want, then **Save Settings**. Or **Apply all**, which previews every
-   change, old to new, before saving.
+   change, old to new, before saving. A Required fix has **Apply fix** instead of Use.
 4. Unsure? Try the value in the **Playground** first (**Test on history**).
 5. **Revert changes** undoes the last save. You can stop suggesting a setting from its pill;
-   **Reset muted** brings it back.
+   **Reset muted** brings it back. A Required fix cannot be muted.
 
 ---
 
@@ -31,7 +36,7 @@ them on its own.
 
 The idle floor. Unless you set them, the Start Threshold defaults just above it and the Stop
 Threshold to 60% of it, so on those defaults readings below it do not start a cycle. Raise it if the plug's idle draw or standby LEDs cause ghost
-starts; after 3 ghost cycles in 24 hours WashData suggests a higher value.
+starts.
 
 ![Minimum Power](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_min_power.png)
 
@@ -91,7 +96,7 @@ cycle counts. Raise them if short spikes (a pump check, a button press) start cy
 ### Min Cycle Duration (`completion_min_seconds`)
 
 A cycle shorter than this (default 300 s on washers and washer-dryers, 900 s on dishwashers, 5 s on pumps, 600 s otherwise) is saved as Interrupted and sends no finish notification.
-Lower it if a short real program shows as Interrupted.
+A short program WashData has learned (a 7 min Rinse) still counts as finished when the cycle is labelled with it and ran at least half its usual length, so you rarely need to lower this.
 
 ![Min Cycle Duration](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/suggest/param_completion_min_seconds.png)
 
@@ -138,9 +143,15 @@ programs were too close, or for a program's first 2 cycles.
 
 | Setting | What it does, which way to turn it |
 |---|---|
-| Auto-Label Confidence (`auto_label_confidence`) | How sure WashData must be to name a cycle without asking, e.g. with **Auto-label cycles**. Default 0.9. Raise it for fewer wrong labels, lower it to label more. |
-| Learning Confidence (`learning_confidence`, internal) | Lowest score at which a finished cycle is labelled (it also needs a clear lead over the runner-up). Below it the cycle stays unlabelled and is not queued for review. Default 0.6; keep it below Auto-Label Confidence. |
+| Auto-Label Similarity (`auto_label_confidence`) | How closely a finished cycle must resemble a program for WashData to name it without asking, e.g. with **Auto-label cycles**. Default 0.9. Raise it for fewer wrong labels, lower it to label more. |
+| Learning Similarity (`learning_confidence`, internal) | Lowest similarity at which a finished cycle is labelled (it also needs a clear lead over the runner-up). Below it the cycle stays unlabelled and is not queued for review. Default 0.6; keep it below Auto-Label Similarity. |
 | Cycles that shape a program (`profile_evidence_sources`) | Which cycles shape program curves: your own, store downloads, imported history. Unticking deletes nothing. |
+
+### Anomaly marks
+
+A cycle's chart and the Cycles list mark pauses, dips and spikes of at least 25 to 45 s. If normal
+short pauses get marked, raise **Minimum Anomaly Length** (`artifact_min_duration`, Matching >
+Anomaly Marks, default 0 = built-in), for example to 120 s; saving it re-marks stored cycles.
 
 ## Timing & Watchdog
 

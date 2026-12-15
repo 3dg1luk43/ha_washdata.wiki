@@ -60,6 +60,34 @@ finish ping is all you want, and fine on a second appliance next to WashData.
 
 ---
 
+## Dashboards and cards
+
+### [WashData Card (animated drum)](https://github.com/mb26-dev/washdata-card)
+
+**Maintainer:** [@mb26-dev](https://github.com/mb26-dev) · **Type:** Dashboard card (YAML, needs button-card) · **License:** MIT · **Relation:** Works with WashData
+
+A dashboard card for a WashData washing machine. While a wash runs it shows an animated drum with
+a progress ring, the program's expected power curve, time left and live power; when idle it shows
+the last wash. It has views for heating, paused, finished and maintenance due, plus an optional
+smart-plug overload chip.
+
+**Install:** add [button-card](https://github.com/custom-cards/button-card) from HACS, then paste
+`washdata-card.yaml` into a manual card on your dashboard.
+
+### [WashData Card (compact)](https://github.com/Gessink/WashData-card)
+
+**Maintainer:** [@Gessink](https://github.com/Gessink) · **Type:** Dashboard card (HACS custom repository) · **License:** MIT · **Relation:** Works with WashData
+
+A compact card for any WashData appliance. It shows the running program, progress, time left, the
+clock time it finishes and the last few cycles, with pause, resume and stop buttons. Colours follow
+the cycle state, and a visual editor picks the device. It can also show Samsung appliances
+connected through SmartThings.
+
+**Install:** in HACS add `https://github.com/Gessink/WashData-card` as a custom repository
+(category Dashboard), then add a card with `type: custom:washdata-card`. No other cards needed.
+
+---
+
 ## Suggest a project
 
 Open a [Discussion](https://github.com/3dg1luk43/ha_washdata/discussions) or an

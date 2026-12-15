@@ -173,8 +173,9 @@ pauses.
    - *Past the end*: once programme time passes expected x1.05 (washers x0.90), wait max(Off Delay,
      min(Min Off Gap, 300 s)).
 
-   `_should_defer_finish` can still hold it: a verified pause; a dishwasher under 30 min or 85% of
-   expected; a match with confidence >= 0.55 under 80% of expected. Never past expected + 4 h.
+   `_should_defer_finish` can still hold it: a verified pause; a dishwasher under 30 min, or under 85%
+   of expected and then until its pump-out, when the program is committed or matched at the match
+   threshold (0.4); a match with confidence >= 0.55 under 80% of expected. Never past expected + 4 h.
 3. **Dishwasher pump-out wait.** Smart Termination waits for the final pump-out. A high reading counts
    only past 85% of expected and after the quiet the program has before its pump-out. Released 30
    min past expected (at most the program's own length), or past expected after a quiet as long as
@@ -193,11 +194,16 @@ pauses.
    committed, unambiguous or hand-picked program; other devices need ML models enabled.
 8. **Force stop and Stop.** The duration cap (8 h, or 1.5 x the longest learned programme up to 24 h,
    measured without user pauses), the flat-power stop (one level for 4 h) and the watchdog give
-   `FORCE_STOPPED`; the Stop button gives
-   `USER` (completed).
+   `FORCE_STOPPED`. **Finish** gives `USER_FINISH` (completed) when the appliance was quiet at the
+   press (below Stop for the Off Delay; a dishwasher also past its pump-out or its trusted length),
+   else `USER` (completed); either ends at the last activity, not at the press (a dishwasher at its drying allowance, `_keep_tail_cap`, capped by the press). **Cancel** gives
+   `USER_CANCEL` (interrupted). Every end also stores `end_gate`, the rule that closed it
+   (`const.EndGate`, diagnostic only).
 
 A cycle under 150 s or under the Min Cycle Duration (600 s; dishwasher 900 s) is `interrupted` and
-sends no finish notification. Rules that do not keep the tail snap the end back to the last active
+sends no finish notification, unless its cycle-end label (or a pick) names a program it is not an
+underrun of (at least 0.55 of that program's median): then it is `completed`
+(`match_rules.completed_by_programme`), shown as `ending` until that is decided. Rules that do not keep the tail snap the end back to the last active
 reading.
 
 ## Matching pipeline
@@ -259,7 +265,7 @@ display only; the label can differ.
 
 `profile_store.label_verdict(result, floor)` labels when there is a winner, `label_confidence >=
 floor`, not `is_ambiguous`, and margin >= 0.08 (`MATCH_LABEL_MIN_MARGIN`). The floor is the
-Learning Confidence (0.6) at cycle end, the Auto-label Confidence (0.9) by default for the
+Learning Similarity (0.6) at cycle end, the Auto-Label Similarity (0.9) by default for the
 `auto_label_cycles` service and the panel button, and 0.75 for nightly maintenance. A hand-picked
 program always labels as `manual`; review answers are stored as `manual` too, so bulk auto-label
 never overwrites them. `ha_washdata_cycle_ended` carries `match_margin` and `label_applied`.
@@ -269,9 +275,9 @@ never overwrites them. `ha_washdata_cycle_ended` carries `match_margin` and `lab
 | Situation | Result |
 |---|---|
 | Labelled with a clear margin, past warm-up | Nothing asked. |
-| Confidence >= Learning Confidence, verdict refused (small margin or ambiguous) | Queued. |
+| Similarity >= Learning Similarity, verdict refused (small margin or ambiguous) | Queued. |
 | One of a program's first 2 labelled cycles (not store-imported programs) | Queued. |
-| Below Learning Confidence | Nothing asked; stays unlabelled. |
+| Below Learning Similarity | Nothing asked; stays unlabelled. |
 | Program picked by hand | Never queued. |
 
 The queue is in the panel (Cycles, Needs review), never a notification. An answer re-labels the cycle
@@ -309,25 +315,29 @@ an overrunning cycle on the right phase. Phases do not affect detection, matchin
 
 - `select_clean_cycles` drops mis-detected cycles first (started mid-stream, cut off, fragmented,
   force-stopped).
-- `SuggestionEngine` suggests Watchdog Interval, No-Update Timeout, Off Delay and Match Interval from
-  the report cadence; Min and Max Duration Ratio from program lengths; Minimum Power, Min Cycle Duration
-  and Min Off Gap from clean cycles; Stop and Start Threshold and End Energy from replays; a Stop
-  Threshold floor when cycles end on a standby above it.
+- `SuggestionEngine` suggests Watchdog Interval, No-Update Timeout and Match Interval from the
+  report cadence; Min and Max Duration Ratio from program lengths; Min Cycle Duration from clean
+  cycles; Off Delay from measured pauses on pumps and Threshold Devices only. The end-setting
+  optimisers (Off Delay elsewhere, Min Off Gap, End Energy, Minimum Power, Stop and Start tuning)
+  were retired in 0.6.3: on the recordings they prevented no false "done", cut or merge.
+- Two corrections stay: a Stop Threshold raised above a standby draw that keeps cycles from ending
+  (#458), and a Start Threshold lowered from a steady load's running level (#527). Each must pass
+  `check_correction` (no stored cycle split under the new values) and, for a raise, have no pause
+  under the new Stop of 90 s or more. Apply all runs the pass again and writes only what it still
+  proposes. Stop, Start, Power-Off Threshold and the anti-crease ceiling cannot be muted.
 - `learning._apply_suggestions_and_notify` keeps one only if it moves the value by 8% or a per-unit
   floor (0.3 W, 5 s, 0.02, 1 count), and not within 3 cycles of an Apply.
 - `reconcile_suggestions` keeps coupled values valid together, adding cascade entries in a fixpoint
-  loop: Start > Stop, Minimum Power <= Stop, Off Delay <= Min Off Gap, No-Update Timeout > Watchdog,
-  Power-Off < Stop, anti-wrinkle max > Start, pump-stuck < No-Update Timeout, min
-  ratio < max ratio, a reachable End Energy.
-- Never suggested: a threshold at or below the resting draw, a muted setting, a Max Duration Ratio
-  below 1.8, the value already in force.
+  loop: Start > Stop, No-Update Timeout > Watchdog, Power-Off < Stop, anti-wrinkle max > Start,
+  pump-stuck < No-Update Timeout, min ratio < max ratio.
+- Never suggested: a muted setting, a Max Duration Ratio below 1.8, the value already in force.
 - The panel's `_SETTING_CONFLICTS` checks hand edits (including Match <= Learning and Match <=
   Auto-label) and does not save the fields involved while one is broken.
 
 ## Persistence
 
 `.storage/ha_washdata.<entry_id>` holds profiles, cycles, envelopes, groups, phases, suggestions,
-feedback, maintenance and ML specs (`STORAGE_VERSION = 17`), written once per cycle end. Side files
+feedback, maintenance and ML specs (`STORAGE_VERSION = 19`), written once per cycle end. Side files
 with the same name plus a suffix: `.active` (in-flight snapshot, so a restart resumes the cycle),
 `.pre_import` ("Undo last import"), `.notify_queue` (held notifications across a restart),
 `.failed_restore` (for diagnostics). Every cycle and its full trace is kept.

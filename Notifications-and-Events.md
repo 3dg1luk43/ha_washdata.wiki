@@ -1,8 +1,8 @@
 # Notifications and Events
 
 WashData can push to your phone itself, and it fires events and exposes entities for your own
-automations. Settings are in the panel under **Settings > Notifications**; the unload reminder is
-under **Settings > Triggers & Door**.
+automations. Settings are in the panel under **Settings > Notifications**, the unload reminder's
+too; how the unload is confirmed is under **Settings > Triggers & Doors**.
 
 ![Notification settings](https://raw.githubusercontent.com/3dg1luk43/ha_washdata/main/docs/images/panel/settings_notifications.png)
 
@@ -108,9 +108,11 @@ actions:
 | Live progress | Every Live Update Interval during the cycle. Until a program is recognised: one "No profile matched yet" (only once the device has a program). | Live | no |
 | Pre-End Alert | Once, when time remaining drops below the set minutes and the match is clear. | Finish | yes |
 | Finished | The cycle ends completed or force-stopped. | Finish | yes |
-| Unload reminder | Unload Nag Delay after the end, while the load is still inside (`clean`). | Finish | yes |
+| Unload reminder | Reminder Delay after the end, while the load is still inside (`clean`), with an Unloaded button. | Finish | yes |
 | Milestone | The lifetime cycle count reaches a milestone. | Finish | yes |
 | Cycle timer | Set minutes into the cycle. | Start + Finish (HA sidebar if both empty) | no |
+| Recording | While a manual recording runs, with a Stop recording button (Recording Notification on). | Live | no |
+| Recording warning | A manual recording has run Warn After hours (8), and again after each further period; also in the HA sidebar. | Live with the recording notification, else Finish | no (silent) |
 
 **No finish notification for a false start.** An interrupted cycle (too short, cancelled, or a
 dishwasher unplugged mid-cycle) gets no finished notification and no unload reminder, and its start
@@ -119,7 +121,10 @@ cycle does notify; `{status}` tells them apart.
 
 **One card per appliance.** Start, Pre-End Alert and finished replace each other. Live progress
 (the iOS Live Activity) replaces the start card and ends just after the finished notification
-arrives.
+arrives. With **Live Progress Replaces Start/Finish Cards** on, phones in Live Progress Services
+get no separate start or finished notification: the first live update alerts, and at the end it
+alerts again with the finished message and stays. Until the appliance has a program, the start
+notification still goes out.
 
 ### Phone details
 
@@ -149,27 +154,47 @@ Messages: see [placeholders](#message-placeholders). Icon, colour, tap target an
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Notify Only When Home + People | off | Hold notifications until one of the people is home; only the newest live update is kept. |
+| Notify Only When One of These People Is Home | empty | Hold notifications until one of these people is home; only the newest live update is kept. Empty: always notify. (Until 0.6.3 a separate Notify Only When Home switch.) |
 | Pre-End Alert | 0 (off) | Minutes before the estimated end for the one-time alert. |
 | Live Update Interval | 300 s | How often live progress refreshes (minimum 30 s). |
 | Live Overrun % Before Alert | 20 % | Extra live updates allowed when a cycle runs long; then they stop until the finish. |
+| Live Progress Replaces Start/Finish Cards | off | Phones in Live Progress Services get the live notification instead of separate start and finished ones (see [One card per appliance](#what-washdata-sends-and-when)). |
 | Use Live Chronometer | off | Android: ticking countdown to the estimated finish, shown next to the text. Use `{finish_time}` in the Live Update Message so the text names the finish time instead of a second countdown. |
 | Keep Live Notification On Tap | off | Android: a tap does not dismiss it. |
 | Auto-Dismiss After | 0 | Seconds until a notification disappears; 0 keeps it. |
 | Cycle Timers | none | Notifications at set minutes into a cycle ("add softener"). With Auto-pause the cycle pauses and the notification gets a Resume button. |
 | Quiet Hours, Milestones, Peak-Rate | off / 50, 100, 500, 1000 / off | See [below](#quiet-hours-presence-milestones-peak-rate-tip). |
-| Unload Nag Delay | 60 min | Minutes after the end before the unload reminder; 0 turns it off. |
-| Repeat Until Unloaded | off | Resend it every Unload Nag Delay until unloaded (at most 48 times), with a "Stop reminding" button on phones. |
+| Unload Reminder | off | Remind you to take the load out after a finished cycle (group Unload Reminder). |
+| Reminder Delay | 60 min | Minutes after the end before the reminder (minimum 1). |
+| Repeat Until Unloaded | off | Resend it every Reminder Delay until unloaded, with a "Stop reminding" button on phones ("Remind me at home" when the phone's owner is away). |
+| Maximum Reminders | 48 | The most reminders for one load. 0: no limit, it waits until the unload is confirmed. |
+| Reminder Message | see [below](#message-placeholders) | Text of the reminder. |
+| Warn After | 8 h | Manual Recording group: when a recording runs this long, and again after each further period, a reminder in the HA sidebar and on the phones. 0: off. |
+| Recording Notification | off | While a manual recording runs, the Live Progress phones keep one notification with the time recorded, running or idle with its power, and a Stop recording button. |
+| Recording Message | see [below](#message-placeholders) | Text of the recording notification. |
 
-### Unload reminder without a door sensor
+### Confirming the unload
 
-The unload reminder and the `clean` state need to know when the load is out. Pick one:
+The unload reminder and the `clean` state end when the load is out. Any of these confirms it:
 
-- **Door Sensor Entity** (Triggers & Door > Door & Pause): opening the door confirms it.
-- **Unload Confirmation Entity:** any state change counts (a Zigbee or NFC button, `input_button`,
-  motion sensor, scene), except to off or unavailable. A value re-sent on reconnect is ignored.
-- **Confirm Unload Manually:** press `button.<device>_mark_unloaded` or call the service below. The
-  button is available only in `clean`, so pressing it at other times does nothing.
+- **Unloaded** on the reminder (mobile app): needs nothing else. A tap on an older reminder does not
+  clear a newer load.
+- **Door Sensor Entity** (Triggers & Doors > Door & Pause): opening the door.
+- **Unload Confirmation Entity** (Triggers & Doors > Unload Confirmation): any state change counts
+  (a Zigbee or NFC button, `input_button`, motion sensor, scene), except to off or unavailable. A
+  value re-sent on reconnect is ignored.
+- **Mark unloaded** on the panel's status card, or the optional button on the WashData card.
+- **`button.<device>_mark_unloaded`** or the service below. The button is available only in
+  `clean`, so pressing it at other times does nothing.
+
+Once a reminder went out, the load counts as inside (`clean`) until you confirm it, for at most one
+Reminder Delay more than Maximum Reminders (49 by default; no limit when it is 0); the next cycle
+removes a reminder still on the phone. "Stop reminding" ends the repeats, not the `clean` state.
+**Remind me at home** (Repeat Until Unloaded, phone owner away): that person's phones go quiet and
+get one reminder when they arrive; the others keep theirs. It lasts at most a day and survives a
+restart. The `unloaded` trigger says how it was confirmed (`how: notification` for the
+button). Until 0.6.3 this needed a door sensor, an entity or Confirm Unload Manually, which the
+switch replaces.
 
 ```yaml
 actions:
@@ -193,8 +218,9 @@ send its default text instead (a cycle timer sends `device: program`).
 | Live Update Message (each live update) | `{device}: Less than {minutes} minutes remaining.` | `{device}`, `{program}`, `{minutes}` (minutes left), `{finish_time}` (estimated finish, e.g. 14:30) |
 | Pre-End Alert Message (the one-time alert) | `{device}: about {minutes} minutes left.` | `{device}`, `{program}`, `{minutes}` (the Pre-End Alert setting) |
 | Finish Message | `{device} finished. Duration: {duration} min.` | `{device}`, `{program}` (or `unknown`), `{duration}` (minutes), `{duration_hm}` (1 h 05 min), `{energy_kwh}`, `{cost}`, `{time_finished}` (HH:MM), `{vs_typical}`, `{cycle_count}` (lifetime), `{status}` |
-| Unload reminder (not editable in the panel) | `{device} finished {duration} min ago - laundry is still inside.` | `{device}`, `{duration}` (minutes since the end), `{duration_hm}`, `{delay}` |
+| Reminder Message (the unload reminder) | `{device} finished {duration} min ago - laundry is still inside.` | `{device}`, `{duration}` (minutes since the end), `{duration_hm}`, `{delay}` |
 | Milestone Message | `{device} has completed {cycle_count} cycles!` | `{device}`, `{cycle_count}` |
+| Recording Message | `{device} is recording: {activity}, {power} W.` | `{device}`, `{activity}` (running or idle), `{power}` (watts), `{elapsed}` (1 h 05 min) |
 | Peak-Rate Message | `Running at peak rate ({price}/kWh).` | `{device}`, `{price}` |
 | Cycle timer message | `{device}: {minutes} min timer` | `{device}`, `{program}`, `{minutes}` |
 
@@ -258,7 +284,8 @@ Useful `cycle_data` fields:
 | --- | --- |
 | `id`, `max_power` | 12-character cycle id, peak watts |
 | `status` | `completed`, `interrupted` or `force_stopped` |
-| `termination_reason` | `timeout`, `smart`, `user`, `force_stopped` or `terminal_drop`. `user` also covers a cycle ended by the door ("Opening the Door Ends the Cycle") or the External End Trigger, which WashData itself counts as normal ends |
+| `termination_reason` | `timeout`, `smart`, `user`, `force_stopped` or `terminal_drop`. `user` covers the Finish and Cancel buttons (`status` tells them apart: `completed` or `interrupted`) and also a cycle ended by the door ("Opening the Door Ends the Cycle") or the External End Trigger, which WashData itself counts as normal ends |
+| `end_gate` | Which rule ended the cycle, for diagnosis: `quiet_wait`, `smart`, `anticrease_finalise`, `standby_band`, `terminal_drop`, `door`, `external`, `user_finish`, `user_cancel`, a `watchdog_...` value and others (0.6.3 and later) |
 | `profile_name` | Stored program, `null` when unlabelled |
 | `match_confidence` | Match score, 0-1 (not a probability) |
 | `energy_wh` | Energy from the power readings (`energy_meter_wh` too with an external meter) |

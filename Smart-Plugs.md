@@ -71,8 +71,9 @@ WashData uses at most one reading every 2 s on washers, washer-dryers and dishwa
   cycles; to set it yourself, put **Power Off Threshold** above the switched-off draw and below
   the standby draw.
 - **Start Threshold and Stop Threshold** both belong above the standby draw: a Start Threshold
-  below it starts cycles on standby, a Stop Threshold below it keeps cycles from ending. The
-  suggestions in Settings place them from your own cycles.
+  below it starts cycles on standby, a Stop Threshold below it keeps cycles from ending. When the
+  Stop Threshold sits below the measured standby draw, Settings offers a **Required fix** that moves
+  it above.
 
 ## 5. Pause with power cut (optional)
 

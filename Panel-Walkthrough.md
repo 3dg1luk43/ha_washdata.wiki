@@ -1,6 +1,7 @@
 # Panel Walkthrough
 
-A quick tour of the WashData panel (sidebar > **WashData**). The device bar at the top switches
+A quick tour of the WashData panel (sidebar > **WashData**; hidden from the sidebar, it opens from a
+WashData device page or at `/ha-washdata`, see [[FAQ]]). The device bar at the top switches
 appliances; **+ Add device** adds one. Settings are explained on [[Settings-Visual-Guide]].
 
 Tabs: **Overview**, **Cycles**, **Profiles**, **Settings**, **Automations**, **Playground**, **Store**,
@@ -15,7 +16,9 @@ Tabs: **Overview**, **Cycles**, **Profiles**, **Settings**, **Automations**, **P
   (Stalled)" means the machine halted on its standby draw, for example on an unbalanced load.
 - **Program**: Auto-detect, or pick the right one (picked while off, it applies to the next cycle).
   While unsure, WashData shows e.g. "Uncertain: Cotton 40 or Synthetics 30 · ~45% sure".
-- **Pause / Resume / Force Stop** for the running cycle, and a **Live Power** chart with the
+- **Pause / Resume** for the running cycle, **Finish** (the appliance is done but WashData missed
+  it: saved as finished) and **Cancel** (you stopped it early: saved as interrupted, no finish
+  notification), and a **Live Power** chart with the
   program's expected curve in orange.
 - **Attention cards** lead to cycles to review, suggestions, setting conflicts, or a standby draw
   above the Stop Threshold.
@@ -26,7 +29,7 @@ Tabs: **Overview**, **Cycles**, **Profiles**, **Settings**, **Automations**, **P
 
 ### Cycle list
 
-Every cycle with program, status, date, duration, energy, cost and confidence. Sort by column,
+Every cycle with program, status, date, duration, energy, cost and similarity (how closely it resembles its program, 0-1). Sort by column,
 filter by program or status (Completed, Interrupted, Force stopped, Unlabelled, Needs review,
 Imported). Hover the **Flags** icons for detail; a cost with a dotted underline is time-weighted.
 
@@ -71,7 +74,16 @@ that do a task (the drum clean by Cotton 90), and a finished cycle of one logs i
 the program (0.5.9). The
 **Maintenance due** binary sensor is on while a task is due (`due_task_ids` lists them). To tick a
 task off from a dashboard button, an NFC tag or an automation, call `ha_washdata.mark_maintenance_done`
-with `device_id` and `task_id` (0.6.0). The cycle total only goes up; correct it here if needed.
+with `device_id` and `task_id` (0.6.0); its `tasks` attribute lists every reminder with its progress
+(0.6.3). The cycle total only goes up; correct it here if needed. Under it, how often the appliance runs
+(per week, per month, every N days) for the period you pick (0.6.3); the Cycle Count sensor has the same
+as attributes (`cycles_last_30_days`, `cycles_last_365_days`, `cycles_per_week_90d`,
+`median_days_between_cycles_90d`).
+
+On a dashboard, the WashData card's **Detail** layout can add a maintenance section at the top or the
+bottom: the due reminders, or every reminder with its progress, each with **Mark done** (tap twice); it
+can also show the elapsed time, when the cycle should be done, the last cycle while idle and the cycle
+count with its pace (0.6.3).
 
 ## Profiles
 
@@ -109,7 +121,9 @@ Open a profile:
   finds it.
 - **Suggestions**: a pill on the field shows the value and what it changes. **Use** stages it, or
   stop suggesting it. The banner has **Show only**, **Apply all** (previews every change, old to new,
-  before saving) and **Dismiss**.
+  before saving) and **Dismiss**. A **Required fix** (a Stop or Start Threshold that keeps cycles from
+  ending or starting) has **Apply fix** instead of Use, which writes Stop and Start together; it
+  cannot be muted and Dismiss keeps it.
 - Energy price and Time-Weighted Cost are under **Basic**. Notifications: see
   [[Notifications-and-Events]].
 - **Save Settings** reloads the integration. **Revert changes** restores the previous save;
